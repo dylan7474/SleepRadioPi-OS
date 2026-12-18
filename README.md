@@ -1103,6 +1103,11 @@ Other targets are passed through to Buildroot: `make menuconfig`,
   offline is normal. A heartbeat that never ends means the station isn't
   starting (see the logs); a steady light means the kernel didn't start or
   mount the root.
+- Wi-Fi driver options: `/etc/modprobe.d/brcmfmac.conf`, the same line Raspberry
+  Pi OS ships. The Zero 2 W comes with one of two Wi-Fi chips (`dmesg | grep
+  brcmfmac` says `BCM43430/1` or `BCM43430/2`, both on a "Rev 1.0" board), and
+  without it the second joined the network but then sent nothing, so it never
+  got an address (fixed in v1.9.106).
 - Wi-Fi: `wpa_supplicant.conf` on the boot partition (FAT, readable on
   any PC), plus any networks added on the web page (`/data/radio/wifi.json`,
   kept as WPA keys, not passwords). The manager (`sleepradiopi/wifi.py`,
