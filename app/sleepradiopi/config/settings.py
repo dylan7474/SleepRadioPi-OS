@@ -67,7 +67,9 @@ class Settings:
     monitor_rooms: list = field(default_factory=list)   # rooms heard over whatever's playing: [{"name", "url"}] (playback/monitor.py)
     station_name: str | None = None       # the radio's name as spoken and shown; None: by the hardware
                                           # ("Sleep Radio", or "Phonosphere" for the cathedral) -- config/brand.py
-    glow_day: int = 60                    # the cathedral's grille light, % (the day set of presets)...
+    grille_light: bool = False            # a box radio with a grille light on GPIO13 (the cathedral always has one)
+    glow_timer: int = 0                   # minutes the grille light stays on (0-720), 0 = as long as it plays
+    glow_day: int = 60                    # the grille light, % (the day set of presets)...
     glow_night: int = 15                  # ...and the night set
     meter_trim_db: float = 0.0            # the VU needle: + reads higher
     hardware: str = "box"                 # "box": 4 preset buttons; "cathedral": the Phonosphere -- a 6-way

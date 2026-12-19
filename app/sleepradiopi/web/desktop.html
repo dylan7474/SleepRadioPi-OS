@@ -6138,11 +6138,24 @@ const UI = {
         line(sbtn("Press and turn: back", () => act(() => api("/api/knob", { press: "turn", clicks: -1 }))),
              sbtn("Press and turn: on", () => act(() => api("/api/knob", { press: "turn", clicks: 1 })))),
         help("The same as on the radio. Pressing pauses or plays; holding it 3 s does what's on Hold the knob (if that's empty, it pauses or plays like a press); held down and turned right, left, right on the radio itself, it says its address (twisted again within a minute: it makes its own network); the service menu is read out, and the radio's buttons answer it (1 restart, 2 Wi-Fi reset, 3 status, 4 factory reset). Pressed and turned, the knob moves through a song, book or podcast.")),
-      ...(sp.lamps && sp.lamps.glow_day != null ? [grp("The grille light and the meter",
-        srow("Light by day", ...range("glow-day", 0, 100, 5, sp.lamps.glow_day, v => v + "%", v => act(() => api("/api/lamps", { glow_day: v })))),
-        srow("Light at night", ...range("glow-night", 0, 100, 5, sp.lamps.glow_night, v => v + "%", v => act(() => api("/api/lamps", { glow_night: v })))),
-        srow("Meter trim", ...range("meter-trim", -12, 12, 1, sp.lamps.meter_trim_db, db, v => act(() => api("/api/lamps", { meter_trim_db: v })))),
-        line(sbtn("Sweep the needle", () => act(() => api("/api/lamps/sweep", {})))))] : []),
+      ...(sp.lamps && sp.lamps.glow_day != null ? [grp(sp.lamps.meter ? "The grille light and the meter" : "The grille light",
+        ...(sp.lamps.meter ? [] : [line(sbtn(sp.lamps.light ? "Turn the grille light off" : "Turn the grille light on", () => act(() => api("/api/lamps", { light: !sp.lamps.light })))),
+          help("For a radio with LEDs behind its grille, on GPIO13 (pin 33).")]),
+        ...(sp.lamps.light ? [
+          srow("Light by day", ...range("glow-day", 0, 100, 5, sp.lamps.glow_day, v => v + "%", v => act(() => api("/api/lamps", { glow_day: v })))),
+          srow("Light at night", ...range("glow-night", 0, 100, 5, sp.lamps.glow_night, v => v + "%", v => act(() => api("/api/lamps", { glow_night: v })))),
+          srow("Goes out after", (() => {
+            const times = [0, 15, 30, 45, 60, 90, 120, 180, 240], now = sp.lamps.glow_timer;
+            if (!times.includes(now)) times.push(now);
+            const pick = el("select", { id: "glow-timer", "aria-label": "The grille light goes out after" },
+              ...times.map(m => el("option", { value: m, textContent: m ? `${m} minutes` : "Never", selected: m === now })));
+            pick.onchange = () => act(() => api("/api/lamps", { glow_timer: +pick.value }));
+            return pick;
+          })()),
+          help("Day and night follow the radio's day and night sets of buttons. The light fades out on pause and with the sleep timer. If it has gone out by its own timer, pause and play, or change it here, to light it again.")] : []),
+        ...(sp.lamps.meter ? [
+          srow("Meter trim", ...range("meter-trim", -12, 12, 1, sp.lamps.meter_trim_db, db, v => act(() => api("/api/lamps", { meter_trim_db: v })))),
+          line(sbtn("Sweep the needle", () => act(() => api("/api/lamps/sweep", {}))))] : []))] : []),
     ],
   },
   onair: {

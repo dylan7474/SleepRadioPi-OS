@@ -199,7 +199,7 @@ a stacking header between the Pi and the amp.
 | *Cathedral:* selector common, back button's other side | GND | 30, 34 or 39 |
 | *Cathedral:* back button | GPIO25 | 22 |
 | *Cathedral:* VU needle (~5.6 k + 2 k trimmer to the meter's +) | GPIO12 (PWM0) | 32 |
-| *Cathedral:* grille light (a logic-level MOSFET's gate, ~100 Ω) | GPIO13 (PWM1) | 33 |
+| Grille light (*cathedral;* optional on the box): a logic-level MOSFET's gate, ~100 Ω; or one or two LEDs straight from the pin, 150 Ω each, to GND | GPIO13 (PWM1) | 33 |
 
 - The Pi's internal pull-ups are enabled on the encoder pins, so a bare
   encoder works. A module with its own pull-ups (KY-040) has a `+` pin: put
@@ -320,7 +320,9 @@ Most of these are set from the web page; the rest are in the config file.
 |---|---|---|
 | `hardware` | `"box"` | Which radio this is: `"box"` (four buttons) or `"cathedral"` (the Phonosphere: six-way selector, back button, VU needle and grille light). See *Two radios*. |
 | `station_name` | `null` | The radio's name as the DJ says it and the page shows it; `null` = the hardware's own ("Sleep Radio", "Phonosphere"). A named radio is called that on the network too ("Carisbrooke" → `carisbrooke.local`); with `null` it's `sleepradiopi.local`. |
-| `glow_day`, `glow_night`, `meter_trim_db` | `60`, `15`, `0` | The cathedral's grille light by day and night set (0–100 %), and where normal music sits on the meter (-12 to 12 dB). |
+| `grille_light` | `false` | A box radio has a grille light on GPIO13 (the cathedral always does). *Settings → Speakers* turns it on. |
+| `glow_timer` | `0` | Minutes the grille light stays on (up to 720), `0` = as long as the radio plays. |
+| `glow_day`, `glow_night`, `meter_trim_db` | `60`, `15`, `0` | The grille light by day and night set (0–100 %), and where normal music sits on the meter (-12 to 12 dB). |
 | `speaker_enabled` | `false` | Play through the sound card from start-up (the appliance turns it on). Off by default so a desktop test run doesn't play out loud. |
 | `speaker_device` | `"default"` | ALSA device. |
 | `speaker_volume` | `30` | Volume on the very first start; after that the knob's last setting. |
@@ -2356,7 +2358,7 @@ everything but the page itself and the login needs the session cookie
 | `POST /api/stream` | `{"enabled": bool}` — listening in a browser on/off (saved as `web_stream`) |
 | `POST /api/knob` | `{"press": "short" \| "long" \| "service"}` — the knob's switch; `service` opens the service menu (then `/api/buttons/press` answers it; `GET /api/buttons` has its `service` state); `{"press": "turn", "clicks": n}`: pressed and turned |
 | `GET` / `POST /api/identity` | `{"hardware", "station_name"}` — which radio this is and its name; a POST saves and restarts the station |
-| `GET` / `POST /api/lamps` | The cathedral's `{"glow_day", "glow_night", "meter_trim_db", "needle", "glow"}` (the last two: is the PWM there) / any of the first three, saved |
+| `GET` / `POST /api/lamps` | The grille light and needle: `{"glow_day", "glow_night", "meter_trim_db", "glow_timer", "light", "meter", "needle", "glow"}` (the last two: is the PWM there) / any of the first five, saved |
 | `POST /api/lamps/sweep` | The needle up to full scale and back over 4 s, to set the meter's trimmer |
 | `POST /api/skip` | Skip what's on air (track, link, jingle or bulletin) |
 | `POST /api/seek` | `{"to_ms": n}` or `{"delta_ms": n}`: move through the song (Theme Radio's, an album's or playlist's, paused too), audiobook or podcast playing → `{"moved", "position"}`. The status's `position` (`pos_ms`, `total_ms`) is where it is, or null when there's nothing to move (a station, a jingle, the DJ) |

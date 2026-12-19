@@ -274,19 +274,20 @@ def build(ctx):
             server_mod._restart_soon(speaker)
 
     def _set_lamps(self, sweep: bool) -> None:
-        """POST /api/lamps {"glow_day", "glow_night" (0-100 %), "meter_trim_db" (-12..12)}:
-        saved; /api/lamps/sweep: the needle up to full scale and back (to set its trimmer)."""
+        """POST /api/lamps {"glow_day", "glow_night" (0-100 %), "meter_trim_db" (-12..12),
+        "glow_timer" (minutes, 0: none), "light" (a box radio has one)}: saved; /api/lamps/sweep: the needle up to full scale and back (to set its trimmer)."""
         try:
             if sweep:
                 lamps.sweep()
                 reply = lamps.settings()
             else:
                 body = self._body()
-                reply = lamps.set(body.get("glow_day"), body.get("glow_night"), body.get("meter_trim_db"))
+                reply = lamps.set(body.get("glow_day"), body.get("glow_night"), body.get("meter_trim_db"),
+                                  body.get("glow_timer"), body.get("light"))
                 if config_file is not None:
-                    for k in ("glow_day", "glow_night", "meter_trim_db"):
-                        if k in body:
-                            save_setting(config_file, k, reply[k])
+                    for k in ("glow_day", "glow_night", "meter_trim_db", "glow_timer", "light"):
+                        if body.get(k) is not None:
+                            save_setting(config_file, "grille_light" if k == "light" else k, reply[k])
         except (ValueError, TypeError, AttributeError) as e:
             self._error(str(e) if isinstance(e, ValueError) else "send {\"glow_day\", ...}")
             return

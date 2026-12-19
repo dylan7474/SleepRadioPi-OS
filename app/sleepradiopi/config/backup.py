@@ -41,7 +41,7 @@ FORMAT = "sleepradiopi-settings"
 VERSION = 1
 
 # This radio's own set-up: never saved to the file or loaded from one.
-LOCAL = {"hardware", "station_name", "music_folder", "jingles_folder", "audiobooks_folder", "voices_folder", "hooks_file", "http_port",
+LOCAL = {"hardware", "grille_light", "station_name", "music_folder", "jingles_folder", "audiobooks_folder", "voices_folder", "hooks_file", "http_port",
          "speaker_enabled", "speaker_device", "amp_mute_gpio", "amp_keep_awake", "ebooks", "gpio_pin_mapping", "lcd_panel_type",
          "web_password", "update_source", "stream_source", "rx_reader", "messages_away", "qrz_key",
          "radio_id", "sync_peers"}   # (what's on, not a setting)           # (not a Settings field: kept out of the file on purpose)
@@ -51,7 +51,7 @@ LIVE = {"dj_hooks_own", "dj_hooks_changes", "speaker_mono", "speaker_eq", "speak
         "broadcast_jingle_enabled", "broadcast_jingle_every", "news_enabled", "startup_sound", "web_stream",
         "broadcast_announcer_speed", "news_speed", "ebook_speed", "ebook_voice", "ebook_pace", "ebook_pause", "radio_stations", "buttons", "noise_on", "noise_kind", "noise_mix",
         "podcasts", "messages", "buttons_night", "buttons_bank", "buttons_auto", "broadcast_dj",
-        "glow_day", "glow_night", "meter_trim_db", "playlists", "knob_mode", "programmes", "programme_mode",
+        "glow_day", "glow_night", "glow_timer", "meter_trim_db", "playlists", "knob_mode", "programmes", "programme_mode",
         "knob_long", "power_on", "speaker_sounds", "eq_slots", "eq_by_type", "eq_auto", "ondemand_keep"}
 
 CHOICES = {
@@ -67,6 +67,7 @@ CHOICES = {
     "stream_evenness": {"off", "gentle", "strong"},
 }
 RANGES = {
+    "glow_timer": (0, 720),                      # io/lamps.py GLOW_TIMER_MAX
     "broadcast_jingle_every": (1, 50),
     "broadcast_announcer_volume": (0, 4),
     "broadcast_announcer_speed": (0.5, 1.5),     # station.SPEED_MIN/MAX

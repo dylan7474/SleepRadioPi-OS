@@ -898,10 +898,13 @@ def main() -> None:
                     on_held_turn=lambda clicks: (twist.turn(clicks), station.seeker.turn(clicks)),
                     on_held_end=twist.end)
         presets.keys = knob.keys         # the page's buttons go down and up through the same timers
-        if cathedral:                    # the VU needle and the grille's glow (hardware PWM)
-            from sleepradiopi.io.lamps import Lamps
-            lamps = Lamps(speaker, control, bank=lambda: presets.bank, glow_day=settings.glow_day,
-                          glow_night=settings.glow_night, meter_trim_db=settings.meter_trim_db)
+        # The VU needle and the grille's glow (hardware PWM): both on the cathedral; a box
+        # may have the light alone (switched on from the page).
+        from sleepradiopi.io.lamps import Lamps
+        lamps = Lamps(speaker, control, bank=lambda: presets.bank, glow_day=settings.glow_day,
+                      glow_night=settings.glow_night, meter_trim_db=settings.meter_trim_db,
+                      glow_timer=settings.glow_timer, light=cathedral or settings.grille_light, meter=cathedral)
+        if lamps.light:
             lamps.start()
         knob.start()
     else:
