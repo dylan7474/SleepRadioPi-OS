@@ -576,6 +576,7 @@ def test_a_quick_spin_down_stops_at_one_and_zero_isnt_saved(tmp_path):
     ctl, sp = _control(tmp_path)
     ctl.knob_mode = "coarse"                                   # 5 a click
     ctl.set_volume(12)
+    ctl.save_now()                                             # (listened at 12 a while)
     ctl.knob(-1); ctl.knob(-1)
     assert sp.volume == 2
     ctl.knob(-1)
@@ -583,7 +584,8 @@ def test_a_quick_spin_down_stops_at_one_and_zero_isnt_saved(tmp_path):
     ctl.knob(-1)
     assert sp.volume == 0 and ctl.paused
     ctl.save_now()
-    assert json.loads(ctl.state_file.read_text())["volume"] == 1   # switched on again: not silent
+    assert json.loads(ctl.state_file.read_text())["volume"] == 12  # switched on again: as it was listened to
+                                                               # (it was 1, the last step: too quiet to hear)
     ctl.paused = True
     ctl.set_volume(0)                                          # the page's slider to 0: just quiet
     ctl.save_now()
@@ -710,3 +712,28 @@ def test_the_night_dial_is_used_with_the_night_buttons_or_the_days_if_empty():
     assert dial_stations(conf, [], "day") == ([r4], "dial")
     assert dial_stations(conf, [], "night") == ([BOOK], "dial")
     assert dial_stations({**conf, "dial_night": []}, [], "night") == ([r4], "dial")
+
+
+def test_something_played_while_off_at_zero_comes_back_at_the_volume_before(tmp_path):
+    """2026-12-21: off at the knob, a book chosen on the page "played" at 0, silent; the knob's
+    first clicks up were too quiet to hear. Played from off, the volume comes back."""
+    ctl, sp = _control(tmp_path)
+    ctl.knob_mode = "fine"
+    ctl.set_volume(30)
+    ctl.save_now()                               # (left there a while: the volume listened at)
+    for _ in range(40):
+        ctl.knob(-1)
+    assert sp.volume == 0 and ctl.paused
+    ctl.play()                                   # (the page, the phone, a press)
+    assert not ctl.paused and sp.volume == 30
+    ctl.set_volume(0)                            # a page mute while playing stays a mute
+    assert sp.volume == 0 and not ctl.paused
+
+
+def test_played_from_off_with_nothing_before_zero_uses_the_default(tmp_path):
+    ctl, sp = _control(tmp_path)
+    ctl.pause()
+    ctl.set_volume(0)
+    ctl.before_zero = None
+    ctl.play()
+    assert sp.volume == ctl.default_volume == 40

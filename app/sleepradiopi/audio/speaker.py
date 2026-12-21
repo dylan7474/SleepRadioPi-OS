@@ -49,8 +49,9 @@ SHOW_STALL_S = 0.25          # the show hasn't written for this long (a book see
 LOW_WATER_S = 0.3            # kept awake: silence goes in only when the card holds less than this (a real stall);
                              # (0.15 under-ran -- a click on a MAX98357A -- now and then on a busy Zero 2 W, 2026-12-21)
                              # a stream's ordinary bursts leave it far fuller (its buffer is ALSA_BUFFER_US)
-PAUSED_LEAD_S = 0.15         # kept awake and paused: only this much silence queued ahead, so a click
+PAUSED_LEAD_S = 0.3          # kept awake and paused: only this much silence queued ahead, so a click
                              # (the knob's switch) is heard this soon after, not behind the whole buffer
+                             # (0.15 under-ran now and then while paused, 2026-12-21)
 APLAY_HELD_S = 0.13          # aplay reads a whole period (buffer / 4 = 125 ms) before passing it on
 CARD_STATUS = "/proc/asound/card*/pcm*p/sub*/status"   # the card's real queue ("delay", in frames)
 STUCK_S = 120.0              # the card won't open for this long: on_stuck() (the radio restarts)
@@ -500,7 +501,9 @@ class SpeakerControl:
         # Says a line in the DJ voice (int16 stereo), for the "sides" test's
         # "Left speaker" / "Right speaker"; None (or returning None) = no voice.
         self.speech: Callable[[str], np.ndarray | None] | None = None
+        self.default_volume = default_volume
         speaker.volume = self._load(default_volume)
+        self.settled_volume = speaker.volume  # the last volume left alone a while (saved): what "on" comes back to
         speaker.set_enabled(False)   # silent until play()
         # The noise layer: (on, kind, balance) from the settings; it survives a restart.
         on, kind, mix = noise
@@ -521,6 +524,8 @@ class SpeakerControl:
             vol = self.speaker.volume
             if vol == 0 and self.before_zero:   # turned "off" at the knob: switched on, it comes back as it was
                 vol = self.before_zero
+            if vol > 0:
+                self.settled_volume = vol
             write_atomic(self.state_file, json.dumps({"volume": vol}))
 
     def save_now(self) -> None:
@@ -836,7 +841,8 @@ class SpeakerControl:
             self.step(clicks * per)
         after = self.speaker.volume
         if after == 0 and before > 0:
-            self.before_zero = before
+            # (not `before`: turned down slowly, that's always 1 -- the last click to 0 is a single step)
+            self.before_zero = self.settled_volume if self.settled_volume > before else before
             if not self.paused:
                 log.info("speaker: the knob turned to zero: paused")
                 self.pause()
@@ -873,6 +879,13 @@ class SpeakerControl:
 
     def play(self) -> None:
         self.slept = False
+        if self.paused and self.speaker.volume == 0:
+            # Off at the knob (zero), then something chosen on the page or the phone: it plays at the
+            # volume from before zero -- at 0 it "played" silently, and the knob's first clicks up were
+            # too quiet to hear (2026-12-21). (A page mute WHILE playing is still a mute.)
+            log.info("speaker: played at zero: the volume back to %d", self.before_zero or self.default_volume)
+            self.set_volume(self.before_zero or self.default_volume)
+            self.before_zero = None
         e = self.elsewhere
         if e is not None and e.on:   # a browser has the radio: it's there that it plays again
             e.resume()
