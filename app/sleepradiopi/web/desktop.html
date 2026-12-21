@@ -503,6 +503,27 @@
   .tdial .empty { position: absolute; left: 8px; right: 8px; top: 54px; text-align: center; font-size: 10px; opacity: .7; pointer-events: none;
                   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tdial.tuning { box-shadow: inset 0 1px 0 #fff3cf, inset 0 -2px 8px #0004, 0 0 0 2px #ff8a3d, 0 0 14px #ffb15a99; }
+  .tdial .pop { position: absolute; right: 5px; top: 3px; border: 0; background: #fff6; border-radius: 5px; font: 700 11px/1 var(--display);
+                 color: #3a2a10; padding: 3px 5px; cursor: pointer; z-index: 4; }
+  .tdial .pop:hover { background: #fffb; }
+  /* popped out: the same dial, big, floating over the desktop */
+  .dialpop { position: absolute; z-index: 9000; background: var(--case); color: var(--case-ink); border-radius: 16px; padding: 10px 14px 14px;
+             box-shadow: 0 24px 60px var(--shadow), 0 0 0 1px #0000001a, inset 0 2px 0 #fff; }
+  .dialpop .dphead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; cursor: move; user-select: none; }
+  .dialpop .dphead b { font: 700 13px var(--display); flex: 1; }
+  .dialpop .dphead button { border: 0; border-radius: 7px; background: #0000000f; padding: 3px 9px; font: 700 13px var(--display); cursor: pointer; color: inherit; }
+  .dialpop .dphead button:hover { background: #0000001f; }
+  .dialpop .dphead .zl { font-size: 11px; color: #7b7568; min-width: 38px; text-align: center; }
+  .tdial.big { height: calc(150px * var(--dz, 1)); border-radius: 12px; }
+  .tdial.big .band { font-size: calc(11px * var(--dz, 1)); left: 12px; top: 8px; }
+  .tdial.big .nums { font-size: calc(11px * var(--dz, 1)); top: 8px; padding-left: 50px; }
+  .tdial.big .line { top: 50%; height: 14px; background: repeating-linear-gradient(90deg, #3a2a1077 0 1px, transparent 1px 8px) top / 100% 6px no-repeat,
+                             repeating-linear-gradient(90deg, #3a2a10aa 0 2px, transparent 2px 40px) top / 100% 13px no-repeat; }
+  .tdial.big .mark { font-size: calc(13px * var(--dz, 1)); padding: 2px 6px; }
+  .tdial.big .mark.up { top: auto; bottom: calc(50% + 12px); } .tdial.big .mark.down { top: calc(50% + 20px); }
+  .tdial.big .mark.up::after { height: 10px; } .tdial.big .mark.down::after { height: 18px; }
+  .tdial.big .tneedle { top: 26px; bottom: 10px; width: 3px; margin-left: -1.5px; }
+  .tdial.big .empty { top: calc(50% + 22px); font-size: 13px; }
   .dialrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 10.5px; color: #6b6558; flex-wrap: wrap; }
   .dialrow .hint { flex-basis: 100%; font-size: 10px; color: #7b7568; line-height: 13px; }
   .dialsel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; padding: 6px 8px; border-radius: 8px;
@@ -1720,6 +1741,7 @@ function drawDesk() {
   kids.push(radioEl());
   const tr = iconEl(TRASH, { where: "desk" }); tr.style.left = (w - 110) + "px"; tr.style.top = (h - 110) + "px"; kids.push(tr);
   for (const win of W) kids.push(winEl(win));
+  kids.push(dialPopEl());                          // (the tuning dial, popped out: over everything)
   d.replaceChildren(...kids.filter(Boolean));
   d.querySelectorAll(".win[data-win]").forEach(win => { const b = win.querySelector(".wbody"), y = scrolls[win.dataset.win]; if (b && y) b.scrollTop = y; });
   d.querySelectorAll(".tlscroll[data-left]").forEach(n => { n.scrollLeft = +n.dataset.left; });
@@ -1845,8 +1867,9 @@ async function saveDial(body, said) {
 }
 const dialX = (i, n) => n <= 1 ? 50 : 7 + i * 86 / (n - 1);          // % along the scale
 // a label hangs off its tick by as much of itself as the tick is along (the ends stay inside), and is as wide as its row's room
-const dialMark1 = (m, i, n) => { const x = dialX(i, n); m.style.left = x + "%"; m.style.setProperty("--p", x + "%");
-  m.style.maxWidth = (n <= 2 ? 120 : Math.max(38, Math.min(110, 2 * 225 / (n - 1) - 6))) + "px"; };
+const dialMark1 = (m, i, n, width = 262) => { const x = dialX(i, n); m.style.left = x + "%"; m.style.setProperty("--p", x + "%");
+  const room = width * 0.86;                         // (the scale's length; labels alternate above and below it)
+  m.style.maxWidth = (n <= 2 ? room / 2 : Math.max(38, Math.min(room / 2.5, 2 * room / (n - 1) - 6))) + "px"; };
 function dialAt(strip, clientX, n) {                                    // where along the dial a drop lands: an index 0..n
   const r = strip.getBoundingClientRect(), pct = (clientX - r.left) / r.width * 100;
   let at = 0;
@@ -1871,31 +1894,69 @@ async function dialDrop(objs, target, ev) {
   await saveDial({ dial: list }, fresh.length === 1 ? `“${objs[0].title || fresh[0].name || "It"}” is on the dial.` : `${fresh.length} things are on the dial.`);
 }
 function dialBand() {
-  const n = DIAL.dial.length, strip = el("div", { className: "tdial", id: "rTDial",
-    title: "The tuning dial: what the knob tunes over. Drop stations, books, podcasts, albums… here · drag one along to move it · drag it off the dial to take it away · click one to tune to it" });
-  strip.dataset.drop = "dial";
-  strip.append(el("span", { className: "band", textContent: DIAL.using === "dial" ? "DIAL" : "ALL" }),
-    el("div", { className: "nums" }, ...["55", "60", "70", "80", "100", "120", "140", "160"].map(t => el("span", { textContent: t }))),
-    el("div", { className: "line" }));
-  if (!n) strip.append(el("div", { className: "empty", textContent: "Drop stations, books, podcasts… here", title: "In the order you want to tune them" }));
-  DIAL.dial.forEach((p, i) => {
-    const nm = p.label || p.name || p.title || "?";
-    const m = el("span", { className: "mark " + (i % 2 ? "down" : "up") + (DIAL.sel === i ? " sel" : ""), textContent: nm.replace(/\s*\(.*?\)\s*/g, " ").split(" — ")[0].trim(), title: nm + (p.info ? " · " + p.info : "") });
-    dialMark1(m, i, n); m.dataset.i = i;
-    m.addEventListener("pointerdown", e => dialMark(e, m, i, strip));
-    strip.append(m);
-  });
-  const nd = el("div", { className: "tneedle", id: "rTNeedle" });
-  strip.append(nd);
+  const n = DIAL.dial.length, strip = dialStrip(false);
   const tunes = seg([["dial", "The dial"], ["all", "All stations"]], DIAL.tunes, v => saveDial({ tunes: v },
     v === "all" ? "The knob tunes over all the stations again." : n ? "The knob tunes over the dial." : "The knob tunes over the dial once it has stations on it."));
   const row = el("div", { className: "dialrow" }, el("span", { textContent: "The knob tunes" }), tunes,
     el("span", { className: "hint", textContent: n ? "Drop more on the dial · drag along to move · drag off to take away · click one to tune to it and set its sound"
                                                     : "Drag stations, receivers, audiobooks, podcasts, albums or playlists onto the dial" }));
   const out = [strip, row];
-  if (DIAL.sel != null && DIAL.dial[DIAL.sel]) out.push(dialSel(DIAL.sel));
+  if (DIAL.sel != null && DIAL.dial[DIAL.sel] && !DIAL.pop) out.push(dialSel(DIAL.sel));
   setTimeout(updateDial);
   return out;
+}
+// the dial popped out: big, over the desktop, its size zoomed (remembered in this browser)
+try { Object.assign(DIAL, JSON.parse(localStorage.getItem("srd.dialpop") || "{}")); } catch {}
+DIAL.zoom = Math.max(600, Math.min(1500, +DIAL.zoom || 960));
+const saveDialPop = () => { try { localStorage.setItem("srd.dialpop", JSON.stringify({ pop: !!DIAL.pop, zoom: DIAL.zoom, px: DIAL.px, py: DIAL.py })); } catch {} };
+function dialPopEl() {
+  if (!DIAL.pop || !DIAL.tuner) return null;
+  const d = $("desk"), w = DIAL.zoom, z = w / 960;
+  const box = el("div", { className: "dialpop", id: "dialPop" });
+  box.style.width = w + "px";
+  box.style.left = Math.max(0, Math.min(d.clientWidth - 120, DIAL.px ?? (d.clientWidth - w) / 2)) + "px";
+  box.style.top = Math.max(0, Math.min(d.clientHeight - 60, DIAL.py ?? 80)) + "px";
+  const zoom = by => { DIAL.zoom = Math.max(600, Math.min(1500, DIAL.zoom + by)); saveDialPop(); drawDesk(); };
+  const btn = (t, title, fn) => { const b = el("button", { type: "button", textContent: t, title }); b.onclick = fn; b.onpointerdown = e => e.stopPropagation(); return b; };
+  const head = el("div", { className: "dphead" }, el("b", { textContent: `The tuning dial · ${DIAL.using === "dial" ? "the knob tunes over these" : "the knob tunes over all the stations"}` }),
+    btn("−", "Smaller", () => zoom(-120)), el("span", { className: "zl", textContent: Math.round(z * 100) + "%" }), btn("+", "Bigger", () => zoom(120)),
+    btn("×", "Close (Esc)", () => { DIAL.pop = false; saveDialPop(); drawDesk(); }));
+  head.addEventListener("pointerdown", e => {
+    if (e.button > 0) return;
+    e.preventDefault(); const x0 = e.clientX - box.offsetLeft, y0 = e.clientY - box.offsetTop;
+    head.setPointerCapture?.(e.pointerId);
+    head.onpointermove = ev => { box.style.left = (ev.clientX - x0) + "px"; box.style.top = (ev.clientY - y0) + "px"; };
+    head.onpointerup = () => { head.onpointermove = head.onpointerup = null; DIAL.px = box.offsetLeft; DIAL.py = box.offsetTop; saveDialPop(); };
+  });
+  const strip = dialStrip(true, w - 28);
+  strip.style.setProperty("--dz", z.toFixed(3));
+  box.append(head, strip);
+  if (DIAL.sel != null && DIAL.dial[DIAL.sel]) box.append(dialSel(DIAL.sel));
+  box.append(el("div", { className: "dialrow" }, el("span", { className: "hint", textContent: "Drop things onto it from the desktop's folders · drag one along to move it · drag it off to take it away · click one to tune to it and set its sound" })));
+  setTimeout(updateDial);
+  return box;
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && DIAL.pop && !e.defaultPrevented && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "")) { DIAL.pop = false; saveDialPop(); drawDesk(); } });
+function dialStrip(big, width = 262) {
+  const n = DIAL.dial.length, strip = el("div", { className: "tdial" + (big ? " big" : ""),
+    title: "The tuning dial: what the knob tunes over. Drop stations, books, podcasts, albums… here · drag one along to move it · drag it off the dial to take it away · click one to tune to it" });
+  strip.dataset.drop = "dial";
+  const nums = big ? ["53", "55", "60", "65", "70", "80", "90", "100", "110", "120", "130", "140", "150", "160", "kHz"] : ["55", "60", "70", "80", "100", "120", "140", "160"];
+  strip.append(el("span", { className: "band", textContent: (DIAL.using === "dial" ? "DIAL" : "ALL") + (big ? " · MW" : "") }),
+    el("div", { className: "nums" }, ...nums.map(t => el("span", { textContent: t }))),
+    el("div", { className: "line" }));
+  if (!big) { const pb = el("button", { className: "pop", type: "button", textContent: "⤢", title: "Pop the dial out, bigger" });
+    pb.onpointerdown = e => e.stopPropagation(); pb.onclick = () => { DIAL.pop = true; saveDialPop(); drawDesk(); }; strip.append(pb); }
+  if (!n) strip.append(el("div", { className: "empty", textContent: "Drop stations, books, podcasts… here", title: "In the order you want to tune them" }));
+  DIAL.dial.forEach((p, i) => {
+    const nm = p.label || p.name || p.title || "?";
+    const m = el("span", { className: "mark " + (i % 2 ? "down" : "up") + (DIAL.sel === i ? " sel" : ""), textContent: nm.replace(/\s*\(.*?\)\s*/g, " ").split(" — ")[0].trim(), title: nm + (p.info ? " · " + p.info : "") });
+    dialMark1(m, i, n, width); m.dataset.i = i;
+    m.addEventListener("pointerdown", e => dialMark(e, m, i, strip));
+    strip.append(m);
+  });
+  strip.append(el("div", { className: "tneedle" }));
+  return strip;
 }
 function dialMark(e, m, i, strip) {                    // a station on the dial: click to tune, drag along to move, off to take away
   if (e.button > 0) return;
@@ -1954,13 +2015,15 @@ function dialSel(i) {                                  // the station picked on 
   return el("div", { className: "dialsel" }, el("b", { textContent: `${i + 1}. ${nm}` }), snd, ...(loud ? [even, amp] : []), takeOff);
 }
 function updateDial() {                                // the needle and the lit station, live (the real knob turning moves it)
-  const strip = $("rTDial"), nd = $("rTNeedle");
-  if (!strip || !nd) return;
   const at = dialNeedle(), n = DIAL.dial.length;
-  nd.hidden = !at;
-  if (at) { nd.style.left = dialX(at.i, n) + "%"; nd.classList.toggle("idle", S?.speaker?.playing === false); }
-  strip.classList.toggle("tuning", !!S?.dial?.tuning);
-  strip.querySelectorAll(".mark").forEach(m => m.classList.toggle("on", !!at && +m.dataset.i === at.i));
+  document.querySelectorAll(".tdial").forEach(strip => {
+    const nd = strip.querySelector(".tneedle");
+    if (!nd) return;
+    nd.hidden = !at;
+    if (at) { nd.style.left = dialX(at.i, n) + "%"; nd.classList.toggle("idle", S?.speaker?.playing === false); }
+    strip.classList.toggle("tuning", !!S?.dial?.tuning);
+    strip.querySelectorAll(".mark").forEach(m => m.classList.toggle("on", !!at && +m.dataset.i === at.i));
+  });
 }
 function radioBackEl() {
   const r = el("div", { className: "radio back" + (flipNow ? " flip" : ""), id: "radio" });
