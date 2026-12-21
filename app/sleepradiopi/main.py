@@ -847,9 +847,9 @@ def main() -> None:
         cathedral = settings.hardware == "cathedral"
         presets = presets_mod.Presets(station, control, args.config, settings.buttons, announcer,
                                       settings.buttons_night, settings.buttons_bank, settings.buttons_auto,
-                                      count=presets_mod.MAX_N if cathedral else presets_mod.N, selector=cathedral,
+                                      count=presets_mod.N if settings.hardware == "box" else presets_mod.MAX_N, selector=cathedral,
                                       slots={"knob_long": settings.knob_long, "power_on": settings.power_on})
-        presets.keep_auto()
+        presets.keep_auto()   # (6 slots but on a box's 4 buttons: the selector's, and a knob-only radio's -- the page's alone)
         if station._has_voice and not cathedral:
             # A button with steps says the one it landed on: the names are made ahead, in the
             # background (again if the voice, its speed or its volume changes); pips until then.
@@ -937,7 +937,7 @@ def main() -> None:
         cathedral = settings.hardware == "cathedral"
         presets = presets_mod.Presets(station, None, args.config, settings.buttons, None,
                                       settings.buttons_night, settings.buttons_bank, settings.buttons_auto,
-                                      count=presets_mod.MAX_N if cathedral else presets_mod.N, selector=cathedral)
+                                      count=presets_mod.N if settings.hardware == "box" else presets_mod.MAX_N, selector=cathedral)
         presets.keep_auto()
     # Programmes: running orders the radio plays by itself (and may start at a set time).
     from sleepradiopi.broadcast.programmes import Scheduler
