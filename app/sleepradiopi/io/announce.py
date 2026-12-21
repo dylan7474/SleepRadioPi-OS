@@ -142,16 +142,25 @@ def beep(freqs=(880.0, 1320.0), each_s: float = 0.12) -> np.ndarray:
 
 
 def click(on: bool) -> np.ndarray:
-    """An old radio's volume switch, int16 stereo: a sharp mechanical snap (a few ms of
-    noise dying away fast) on a short low thump -- "on" a touch brighter than "off"."""
+    """An old radio's volume switch, int16 stereo: two crisp ticks (the contact, then the
+    detent settling, 22 ms apart), each a hard snap ringing at mid frequencies a small
+    speaker gives well (no bass thump: it can't) -- "on" a touch higher than "off"."""
+    sr = pcm.SAMPLE_RATE
     rng = np.random.default_rng(3 if on else 5)
-    n = int(0.045 * pcm.SAMPLE_RATE)
-    t = np.arange(n) / pcm.SAMPLE_RATE
-    snap = rng.standard_normal(n) * np.exp(-t / (0.0016 if on else 0.0022))
-    snap = np.diff(snap, prepend=0.0)                     # (brighter: a hard plastic tick, not a hiss)
-    thump = np.sin(2 * np.pi * (140 if on else 110) * t) * np.exp(-t / 0.012)
-    x = 0.55 * snap / np.abs(snap).max() + 0.35 * thump
-    x = (x / np.abs(x).max() * 14000).astype(np.int16)
+    lift = 1.12 if on else 1.0
+    t = np.arange(int(0.012 * sr)) / sr
+
+    def tick(level):
+        ring = (np.sin(2 * np.pi * 2300 * lift * t) + 0.6 * np.sin(2 * np.pi * 3900 * lift * t)
+                + 0.35 * np.sin(2 * np.pi * 1200 * lift * t)) * np.exp(-t / 0.0025)
+        snap = rng.standard_normal(len(t)) * np.exp(-t / 0.0006)
+        return level * (ring / 1.95 + 0.5 * snap)
+
+    x = np.zeros(int(0.06 * sr))
+    a, gap = tick(1.0), int(0.022 * sr)
+    x[:len(a)] += a
+    x[gap:gap + len(a)] += tick(0.45)
+    x = (x / np.abs(x).max() * 26000).astype(np.int16)
     return np.repeat(x[:, None], pcm.CHANNELS, axis=1)
 
 

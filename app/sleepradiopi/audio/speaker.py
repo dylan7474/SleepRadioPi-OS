@@ -32,7 +32,7 @@ from sleepradiopi.config.settings import save_setting
 
 log = logging.getLogger(__name__)
 
-SWITCH_VOLUME = 60                     # the switch's click (the knob to 0 and back): this loud, whatever the volume
+SWITCH_VOLUME = 75                     # the switch's click (the knob to 0 and back): this loud, whatever the volume
 HISS_KIND = "white"   # the tuning dial's hiss between stations (io/channels.py): an old radio's...
 HISS_LEVEL = 0.3       # ...faint: x the noise layer's own level (which sits about as loud as music)
 
