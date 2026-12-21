@@ -134,6 +134,9 @@ class Settings:
     stream_amp_plus: bool = False     # Amp+: everything the speaker plays +6 dB louder, with a limiter (audio/compressor.py, audio/speaker.py)
     knob_step: int = 2                # volume change per click of the knob ("normal")
     programme_mode: bool = False      # silent unless a programme is on (an alarm clock): see broadcast/programmes.py
+    dial: list = field(default_factory=list)   # the tuning dial: stations in the order the knob tunes them, each a
+                                      # radio preset with its own sound like a button (io/channels.py validate_dial)
+    dial_tunes: str = "dial"          # what the knob tunes over: "dial" (the dial; empty, all) or "all" the stations
     knob_mode: str = "auto"           # auto (slow = fine, fast = big steps), fine (1), normal (knob_step), coarse (5)
     gpio_pin_mapping: dict = field(default_factory=dict)
     lcd_panel_type: str | None = None

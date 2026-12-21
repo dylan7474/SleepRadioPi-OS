@@ -12,6 +12,7 @@ from sleepradiopi.audio import pcm
 from sleepradiopi.config import backup
 from sleepradiopi.config.settings import load
 from sleepradiopi.io import channels as ch
+from sleepradiopi.io import presets as presets_mod
 from sleepradiopi.io.announce import beep, pip
 from sleepradiopi.io.channels import KnobChannels, find_gesture, speak_name, spoken_names
 from sleepradiopi.io.knob import Knob
@@ -604,3 +605,54 @@ def test_the_switch_clicks_off_and_on_heard_at_zero(tmp_path):
     assert sp.test.label == "Switched on"
     off, on = click(False), click(True)
     assert len(off) < pcm.SAMPLE_RATE // 10 and np.abs(on).max() > 10000 and not np.array_equal(off, on)
+
+
+# --- the dial: what the knob tunes over, in order ---------------------------------------------
+
+BOOK = {"kind": "book", "key": "Tolkien/The Hobbit", "title": "The Hobbit"}
+
+
+def test_the_dial_takes_anything_that_plays_once_not_actions():
+    from sleepradiopi.io.channels import validate_dial
+    r4 = {"kind": "radio", "name": "BBC Radio 4", "url": "http://r4/", "info": "", "sound": "Speech", "label": "x"}
+    d = validate_dial([r4, BOOK, {**r4, "sound": "Rock"}])
+    assert [p["kind"] for p in d] == ["radio", "book"] and d[0]["sound"] == "Speech" and "label" not in d[0]
+    for bad in ([{"kind": "action", "action": "time"}], [{"kind": "message", "text": "hi"}], "x", [{}] * 61):
+        try:
+            validate_dial(bad)
+            assert False, bad
+        except ValueError:
+            pass
+
+
+def test_the_knob_tunes_over_the_dial_if_chosen_and_not_empty():
+    from sleepradiopi.io.channels import dial_stations
+    alls = [{"name": "A", "url": "http://a/"}]
+    assert dial_stations({"dial": [BOOK], "dial_tunes": "dial"}, alls) == ([BOOK], "dial")
+    assert dial_stations({"dial": [BOOK], "dial_tunes": "all"}, alls) == (alls, "all")
+    assert dial_stations({"dial": [], "dial_tunes": "dial"}, alls) == (alls, "all")
+
+
+def test_tuning_to_a_book_on_the_dial_needs_no_stream(tmp_path):
+    """A book on the dial: its name, tuned, and the hiss goes as soon as it's on (no stream to wait for)."""
+    dial = [{"kind": "radio", "name": "Radio Paradise", "url": "http://rp/", "info": ""}, BOOK]
+    st, ctl, p, k, clock = _setup(tmp_path, stations=dial)
+    played = []
+    p._play = lambda preset, what: played.append(preset)
+    p.current = lambda: played[-1] if played else presets_mod.validate(dial[0])
+    _twist(k, clock); clock.go(0.5)
+    assert k._on == 0
+    _dial(k, clock, 1)
+    assert k._on == 1 and k._list[1]["name"] == p.label(BOOK)
+    k._timer_cls.fire()
+    assert played == [BOOK] and not ctl.speaker.hiss          # (no radio_playing needed)
+    assert k.status()["playing"] == 1
+
+
+def test_the_dial_is_shared_only_if_ticked_and_kept_whole():
+    from sleepradiopi import sync
+    assert sync.SHARE["dial"][1] == ("dial",) and "dial" in sync.COLLECTION_KEYS and "dial_tunes" in sync.RADIO_OWN
+    read, check, key, write = sync.COLLECTIONS["dial"]
+    assert key is None and read({"dial": [BOOK]}) == {"stations": [BOOK]}
+    assert write({}, check({"stations": [BOOK]})) == {"dial": [BOOK]}
+    assert backup.CHOICES["dial_tunes"] == {"dial", "all"} and backup._check("dial", [BOOK]) == [BOOK]

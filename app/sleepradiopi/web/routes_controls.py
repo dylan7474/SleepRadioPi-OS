@@ -250,7 +250,50 @@ def build(ctx):
             presets.keys[code][1]()
         self._send(json.dumps(presets.status()).encode(), "application/json")
 
+    def _dial_state(self) -> dict:
+        """The tuning dial (io/channels.py): its stations, what the knob tunes over, the knob's
+        tuning now, and which of the dial's stations is playing."""
+        from sleepradiopi.io import channels as ch
+        s = load_settings(config_file)
+        dial = ch.validate_dial(s.dial or []) if s.dial else []
+        now = presets.current()
+        playing = next((i for i, p in enumerate(dial) if presets_mod.same(p, now)), None)
+        knob = getattr(presets, "dial", None)
+        return {"dial": [{**p, "label": presets.label(p)} for p in dial], "tunes": s.dial_tunes, "using": "dial" if s.dial_tunes != "all" and dial else "all",
+                "playing": playing, "max": ch.MAX_DIAL, "tuner": bool(knob is not None and knob.tuner),
+                "knob": knob.status() if knob is not None else {"tuning": False, "on": None, "n": None}}
+
+    def _set_dial(self) -> None:
+        """POST /api/dial {"dial": [station presets, in order]} (dropped on, moved, taken off: the whole
+        list) and/or {"tunes": "dial" | "all"}; {"play": i}: tune to the dial's i-th now. Saved."""
+        from sleepradiopi.io import channels as ch
+        try:
+            body = self._body()
+            if "dial" in body:
+                dial = ch.validate_dial(body["dial"])
+                save_setting(config_file, "dial", dial)
+            if "tunes" in body:
+                if body["tunes"] not in ch.TUNES:
+                    raise ValueError("tunes is dial or all")
+                save_setting(config_file, "dial_tunes", body["tunes"])
+            if "play" in body:
+                dial = ch.validate_dial(load_settings(config_file).dial or [])
+                i = body["play"]
+                if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(dial):
+                    raise ValueError("play: a station on the dial")
+                presets._play(dial[i], "the page's dial")
+        except (ValueError, TypeError, AttributeError) as e:
+            self._error(str(e) if isinstance(e, ValueError) else "send {\"dial\": [...]} or {\"tunes\"}")
+            return
+        knob = getattr(presets, "dial", None)
+        if knob is not None:
+            knob.bake()                      # (the names of what it tunes over, made ahead)
+        self._send(json.dumps(self._dial_state()).encode(), "application/json")
+
     def get(self, path) -> bool:
+        if path == "/api/dial" and presets is not None and config_file is not None:
+            self._send(json.dumps(self._dial_state()).encode(), "application/json")
+            return True
         if path == "/api/spectrum" and speaker is not None:     # the frequency display: what the speaker is fed, in bands
             self._send(json.dumps(speaker.speaker.spectrum()).encode(), "application/json")
             return True
@@ -323,6 +366,9 @@ def build(ctx):
                 return True
             save_setting(config_file, "speaker_sounds", sounds)
             self._send(json.dumps({"sounds": sounds}).encode(), "application/json")
+            return True
+        if path == "/api/dial" and presets is not None and config_file is not None:
+            self._set_dial()
             return True
         if path == "/api/knob" and speaker is not None:
             self._knob()

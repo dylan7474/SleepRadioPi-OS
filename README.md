@@ -225,6 +225,11 @@ Actions, Sleep timer and Radio folders open:
   played 5 seconds with the knob left alone, the knob is the volume again
   (a soft tick); a press does that at once. The other styles (Buttons,
   Selector, Knob only: simple) keep the press as pause / play.
+  **What it tunes over is yours:** on the page the radio shows an old
+  radio's tuning scale. Drop stations, audiobooks, podcasts, albums onto
+  it in the order you want them, drag them along to reorder or off to
+  take them away, and give each its own sound, like a button. Its red
+  needle follows the real knob. (Or tune over all the stations.)
 - **Four preset buttons** (optional), like a car radio's: each plays what
   it holds — Sleep Radio, an artist or list, an internet station, an album
   straight through, a single track (then the radio pauses) — or does something: say the time, read the news now,

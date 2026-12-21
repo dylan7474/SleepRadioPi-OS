@@ -896,14 +896,18 @@ def main() -> None:
         # The knob twisted left, right, left (not pressed): a tuning dial till it's pressed, if the settings say so (io/channels.py)
         from sleepradiopi.io import channels as channels_mod
 
-        def _dial_stations() -> list[dict]:          # the station list, as the page's Radio has it
-            saved = load(args.config).radio_stations
+        def _all_stations(saved) -> list[dict]:      # the station list, as the page's Radio has it
             if saved is None:
                 return [dict(s) for s in radio_mod.DEFAULT_STATIONS]
             try:
                 return radio_mod.validate_stations(saved)
             except ValueError:
                 return []
+
+        def _dial_stations() -> list[dict]:          # what the knob tunes over: the dial, or all the stations
+            s = load(args.config)
+            return channels_mod.dial_stations({"dial": s.dial, "dial_tunes": s.dial_tunes},
+                                              _all_stations(s.radio_stations))[0]
         dial_names = None
         if station._has_voice:                      # each station's name, made ahead, briskly (io/button_names.py)
             from sleepradiopi.io.button_names import Names
@@ -913,6 +917,7 @@ def main() -> None:
                                ready=on_air)
         channels = channels_mod.KnobChannels(control, presets, stations=_dial_stations, names=dial_names,
                                              tuner=settings.hardware == "tuner")
+        presets.dial = channels                      # (the page's dial: where the knob's tuning is)
         channels.bake()
         knob = Knob(channels.turn, channels.press,
                     devices=Path(os.environ.get("SLEEPRADIOPI_INPUT_DIR", "/dev/input")),

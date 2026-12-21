@@ -180,7 +180,7 @@ RADIO_OWN = {"speaker_mono", "speaker_eq", "speaker_highpass_hz", "speaker_volum
              "buttons", "buttons_night", "buttons_bank", "buttons_auto", "power_on", "programme_mode",
              "broadcast_profile", "broadcast_artist", "noise_on", "noise_kind", "noise_mix", "calibrate_itself",
              "survey_itself", "report_heard", "listener_grace_s", "monitor_music", "monitor_rooms", "web_stream",
-             "ondemand_keep",
+             "ondemand_keep", "dial_tunes",
              "broadcast_voice", "news_voice",
              # (the room's and the speaker's, not the programme's -- each radio's own since 1.9.96)
              "news_quiet_hours", "news_quiet_start_min", "news_quiet_end_min", "room_level", "noise_reduction",
@@ -189,7 +189,7 @@ RADIO_OWN = {"speaker_mono", "speaker_eq", "speaker_highpass_hz", "speaker_volum
              "lightning_when", "aircraft_off", "conditions_alerts",
              "background_url"}    # (the DJ's and the news's voice: each radio's choice; the packs themselves sync)
 COLLECTION_KEYS = {"radio_stations", "receiver_names", "profiles", "playlists", "programmes", "messages",
-                   "birthdays", "podcasts", "dj_hooks_own", "dj_hooks_changes"}
+                   "birthdays", "podcasts", "dj_hooks_own", "dj_hooks_changes", "dial"}
 
 
 def _synced_settings() -> list[str]:
@@ -238,6 +238,21 @@ def _settings_checker(group: str):
     return check
 
 
+def _dial_ok(value) -> list:
+    from sleepradiopi.io.channels import validate_dial
+    try:
+        return validate_dial(value)
+    except ValueError:
+        return []
+
+
+def _check_dial(value) -> dict:
+    from sleepradiopi.io.channels import validate_dial
+    if not isinstance(value, dict) or "stations" not in value:
+        raise ValueError("the dial: {\"stations\": [...]}")
+    return {"stations": validate_dial(value["stations"])}
+
+
 COLLECTIONS = {
     # name: (read from the config, check what another radio sent, the item's key -- None: a dict, keyed
     # already --, the config keys it's written as)
@@ -249,6 +264,9 @@ COLLECTIONS = {
     "messages": (_messages_in, _check_messages, lambda m: _canon(m), _messages_out),
     "message_times": (_times_in, _check_times, None, _times_out),
     "birthdays": (*_plain("birthdays", birthdays_mod.validate)[:2], lambda b: f"{b['name'].lower()}|{b['day']}|{b['month']}", _plain("birthdays", birthdays_mod.validate)[2]),
+    # (the tuning dial: its order matters, so it's kept whole -- one item, the newer wins)
+    "dial": (lambda conf: {"stations": _dial_ok(conf.get("dial") or [])}, lambda v: _check_dial(v), None,
+             lambda conf, v: {"dial": v["stations"]}),
     "podcasts": (*_plain("podcasts", podcasts_mod.validate_shows)[:2], lambda p: p["feed_url"], _plain("podcasts", podcasts_mod.validate_shows)[2]),
     "dj_hooks_own": (*_plain("dj_hooks_own", selector_mod.validate_own_hooks)[:2], lambda line: line, _plain("dj_hooks_own", selector_mod.validate_own_hooks)[2]),
     # (changes to the 70s lines, by the line as it comes: a new wording or switched off; Restore deletes the change)
@@ -433,7 +451,7 @@ UNION_ONLY = {"voices", "wifi", "places"}  # (only ever added: merged as a first
 WORDS = {**{f"files:{k}": k for k in FILE_KINDS}, **{f"media:{k}": w for k, w in MEDIA_WORDS.items()},
          "voices": "voices", "wifi": "Wi-Fi networks", "places": "places in books and podcasts", "radio_stations": "stations", "receiver_names": "receiver names", "profiles": "themes", "playlists": "playlists",
          "programmes": "programmes", "messages": "messages", "message_times": "message times", "birthdays": "birthdays",
-         "podcasts": "podcasts", "dj_hooks_own": "DJ lines", "dj_hooks_changes": "changes to the 70s DJ lines",
+         "podcasts": "podcasts", "dial": "the tuning dial", "dj_hooks_own": "DJ lines", "dj_hooks_changes": "changes to the 70s DJ lines",
          "settings:dj": "DJ and news settings",
          "settings:ebook": "ebook reading settings", "settings:identity": "station identity settings",
          "settings:outside": "outside settings"}
@@ -444,7 +462,7 @@ LABELS = {"radio_stations": "Stations", "receiver_names": "Receiver names", "pro
           "files:jingles": "Theme jingles", "dj_hooks_own": "Your DJ lines", "dj_hooks_changes": "70s lines changed",
           "playlists": "Playlists",
           "programmes": "Programmes", "messages": "Messages", "message_times": "Message times",
-          "birthdays": "Birthdays", "podcasts": "Podcasts", "voices": "Voices", "wifi": "Wi-Fi networks",
+          "birthdays": "Birthdays", "podcasts": "Podcasts", "dial": "The tuning dial", "voices": "Voices", "wifi": "Wi-Fi networks",
           "places": "Places in books and podcasts",
           "settings:dj": "DJ and news", "settings:ebook": "Ebook reading", "settings:identity": "Station identity",
           "settings:outside": "The world outside", "media:music": "Music", "media:ondemand": "On demand",
@@ -461,6 +479,7 @@ SHARE = {
     "messages": ("Messages", ("messages", "message_times")),
     "birthdays": ("Birthdays", ("birthdays",)),
     "podcasts": ("Podcasts", ("podcasts",)),
+    "dial": ("The tuning dial", ("dial",)),
     "voices": ("Voices", ("voices",)),
     "wifi": ("Wi-Fi networks", ("wifi",)),
     "set:dj": ("DJ and news settings", ("settings:dj",)),

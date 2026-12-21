@@ -477,6 +477,37 @@
   .rdial .scale { position: absolute; left: 10px; right: 10px; bottom: 6px; height: 6px; border-bottom: 1px solid #23170355;
                   background: repeating-linear-gradient(90deg, #23170355 0 1px, transparent 1px 8px) bottom / 100% 4px no-repeat; }
   .rdial .needle { position: absolute; bottom: 3px; top: 38px; width: 2px; background: var(--red); left: 20%; transition: left .8s cubic-bezier(.3,1.4,.5,1); }
+  /* the tuning dial (a "Knob only: tuning" radio): an old radio's backlit scale, its stations marked along it */
+  .tdial { position: relative; height: 78px; margin-top: 11px; border-radius: 9px; overflow: hidden; touch-action: none;
+           background: radial-gradient(120% 140% at 50% 55%, #fff4d6 0%, #f7d891 45%, var(--amber) 85%, var(--amber-deep));
+           color: #3a2a10; box-shadow: inset 0 1px 0 #fff3cf, inset 0 -2px 8px #0004, inset 0 0 0 1px #0000001f; }
+  .tdial.over { box-shadow: 0 0 0 3px var(--blue), inset 0 1px 0 #fff3cf; }
+  .tdial .band { position: absolute; left: 8px; top: 4px; font: 700 8.5px var(--display); letter-spacing: .18em; opacity: .55; }
+  .tdial .nums { position: absolute; left: 6%; right: 6%; top: 4px; display: flex; justify-content: space-between;
+                 font: 600 8px var(--display); opacity: .5; padding-left: 26px; pointer-events: none; }
+  .tdial .line { position: absolute; left: 4%; right: 4%; top: 39px; height: 9px; border-top: 1px solid #3a2a1066;
+                 background: repeating-linear-gradient(90deg, #3a2a1077 0 1px, transparent 1px 6px) top / 100% 4px no-repeat,
+                             repeating-linear-gradient(90deg, #3a2a10aa 0 1px, transparent 1px 30px) top / 100% 8px no-repeat; pointer-events: none; }
+  .tdial .mark { position: absolute; transform: translateX(-50%); font: 600 9px/1.05 var(--display); white-space: nowrap; max-width: 76px;
+                 overflow: hidden; text-overflow: ellipsis; cursor: grab; padding: 1px 3px; border-radius: 4px; user-select: none; }
+  .tdial .mark.up { top: 23px; } .tdial .mark.down { top: 52px; }
+  .tdial .mark::after { content: ""; position: absolute; left: 50%; width: 1px; background: #3a2a10aa; }
+  .tdial .mark.up::after { top: 100%; height: 4px; } .tdial .mark.down::after { bottom: 100%; height: 4px; }
+  .tdial .mark.on { color: #8a1f12; font-weight: 800; }
+  .tdial .mark.sel { background: #fff8; box-shadow: 0 0 0 1px #3a2a1033; }
+  .tdial .mark.drag { cursor: grabbing; background: #fffc; box-shadow: 0 2px 6px #0004; z-index: 3; transition: none; }
+  .tdial .mark.gone { opacity: .35; text-decoration: line-through; }
+  .tdial .tneedle { position: absolute; top: 14px; bottom: 6px; width: 2px; margin-left: -1px; background: var(--red);
+                    box-shadow: 0 0 6px #ff3b1f88; transition: left .45s cubic-bezier(.3,1.3,.5,1); pointer-events: none; z-index: 2; }
+  .tdial .tneedle.idle { opacity: .35; }
+  .tdial .empty { position: absolute; inset: 22px 10px auto; text-align: center; font-size: 10.5px; opacity: .7; pointer-events: none; }
+  .tdial.tuning { box-shadow: inset 0 1px 0 #fff3cf, inset 0 -2px 8px #0004, 0 0 0 2px #ff8a3d, 0 0 14px #ffb15a99; }
+  .dialrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 10.5px; color: #6b6558; flex-wrap: wrap; }
+  .dialrow .hint { flex-basis: 100%; font-size: 10px; color: #7b7568; line-height: 13px; }
+  .dialsel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; padding: 6px 8px; border-radius: 8px;
+             background: #0000000c; box-shadow: inset 0 1px 2px #0002; font-size: 10.5px; }
+  .dialsel b { flex-basis: 100%; font: 700 11px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dialsel select { font-size: 10.5px; max-width: 120px; }
   .rface { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 11px; }
   .grille { height: 64px; border-radius: 50%; background: radial-gradient(circle, #9b9483 1.5px, transparent 1.8px) 0 0 / 7px 7px; opacity: .9; }
   .knob { width: 66px; height: 66px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #5b86d6, var(--knob) 55%, #1d3d7c);
@@ -1797,10 +1828,134 @@ function radioEl() {
   useNow.style.marginLeft = "auto";
   const bankRow = el("div", { className: "bankrow" }, bankKeys, useNow,
     el("span", { className: "bnote", id: "rBankNote", textContent: other ? `Programming the ${shownBank()} buttons · the radio's using ${bStatus.bank}` : `The ${shownBank()} buttons, in use` }));
-  r.append(handle, badge, dial, transport, face, bankRow, pre, modeRow, el("div", { className: "rfoot" }, plink, turn));
+  r.append(handle, badge, dial, transport, face, ...(DIAL.tuner ? dialBand() : []), bankRow, pre, modeRow, el("div", { className: "rfoot" }, plink, turn));
   setTimeout(updateRadio);
   r.addEventListener("pointerdown", e => { if (e.target === r || e.target === handle) moveThing(e, r, (x, y) => { radioPos = { x, y }; saveDesk(); }); });
   return r;
+}
+// ---- the tuning dial (io/channels.py): what a "Knob only: tuning" radio's knob tunes over, in order ----
+let DIAL = { dial: [], tunes: "dial", using: "all", playing: null, tuner: false, knob: null, loaded: false, sel: null };
+async function loadDial() {
+  try { Object.assign(DIAL, await api("/api/dial"), { loaded: true }); } catch { DIAL.loaded = true; }
+}
+async function saveDial(body, said) {
+  try { Object.assign(DIAL, await api("/api/dial", body)); drawDesk(); if (said) toast(said); }
+  catch (e) { toast("Not changed: " + e.message + "."); }
+}
+const dialX = (i, n) => n <= 1 ? 50 : 7 + i * 86 / (n - 1);          // % along the scale
+function dialAt(strip, clientX, n) {                                    // where along the dial a drop lands: an index 0..n
+  const r = strip.getBoundingClientRect(), pct = (clientX - r.left) / r.width * 100;
+  let at = 0;
+  for (let i = 0; i < n; i++) if (pct > dialX(i, n)) at = i + 1;
+  return at;
+}
+function dialNeedle() {                                                 // where the needle is: the knob tuning, or what's playing
+  const k = S?.dial, n = DIAL.dial.length;
+  if (k?.tuning && DIAL.using === "dial" && k.on != null) return { i: k.on, live: true };
+  const i = DIAL.using === "dial" ? k?.playing : null;
+  return i != null && i < n ? { i, live: false } : null;
+}
+async function dialDrop(objs, target, ev) {
+  const add = objs.map(presetOf).filter(p => p && !INSTANT_KINDS.includes(p.kind));
+  if (!add.length) return toast("The dial takes things that play: stations, receivers, audiobooks, podcasts, albums, playlists, themes.");
+  const key = p => JSON.stringify(p.kind === "radio" ? [p.url] : [p.kind, p.key, p.folder, p.root, p.path, p.show, p.start, p.name, p.artist, p.profile]);
+  const have = new Set(DIAL.dial.map(key)), fresh = add.filter(p => !have.has(key(p)));
+  if (!fresh.length) return toast("That's on the dial already: drag it along the dial to move it.");
+  if (DIAL.dial.length + fresh.length > DIAL.max) return toast(`The dial holds up to ${DIAL.max} stations.`);
+  const at = dialAt(target, ev?.clientX ?? 0, DIAL.dial.length), list = [...DIAL.dial];
+  list.splice(at, 0, ...fresh);
+  await saveDial({ dial: list }, fresh.length === 1 ? `“${objs[0].title || fresh[0].name || "It"}” is on the dial.` : `${fresh.length} things are on the dial.`);
+}
+function dialBand() {
+  const n = DIAL.dial.length, strip = el("div", { className: "tdial", id: "rTDial",
+    title: "The tuning dial: what the knob tunes over. Drop stations, books, podcasts, albums… here · drag one along to move it · drag it off the dial to take it away · click one to tune to it" });
+  strip.dataset.drop = "dial";
+  strip.append(el("span", { className: "band", textContent: DIAL.using === "dial" ? "DIAL" : "ALL" }),
+    el("div", { className: "nums" }, ...["55", "60", "70", "80", "100", "120", "140", "160"].map(t => el("span", { textContent: t }))),
+    el("div", { className: "line" }));
+  if (!n) strip.append(el("div", { className: "empty", textContent: "Drop stations, books, podcasts… here, in the order you want to tune them" }));
+  DIAL.dial.forEach((p, i) => {
+    const nm = p.label || p.name || p.title || "?";
+    const m = el("span", { className: "mark " + (i % 2 ? "down" : "up") + (DIAL.sel === i ? " sel" : ""), textContent: nm.replace(/\s*\(.*?\)\s*/g, " ").split(" — ")[0].trim(), title: nm + (p.info ? " · " + p.info : "") });
+    m.style.left = dialX(i, n) + "%"; m.dataset.i = i;
+    m.addEventListener("pointerdown", e => dialMark(e, m, i, strip));
+    strip.append(m);
+  });
+  const nd = el("div", { className: "tneedle", id: "rTNeedle" });
+  strip.append(nd);
+  const tunes = seg([["dial", "The dial"], ["all", "All stations"]], DIAL.tunes, v => saveDial({ tunes: v },
+    v === "all" ? "The knob tunes over all the stations again." : n ? "The knob tunes over the dial." : "The knob tunes over the dial once it has stations on it."));
+  const row = el("div", { className: "dialrow" }, el("span", { textContent: "The knob tunes" }), tunes,
+    el("span", { className: "hint", textContent: n ? "Drop more on the dial · drag along to move · drag off to take away · click one to tune to it and set its sound"
+                                                    : "Drag stations, receivers, audiobooks, podcasts, albums or playlists onto the dial" }));
+  const out = [strip, row];
+  if (DIAL.sel != null && DIAL.dial[DIAL.sel]) out.push(dialSel(DIAL.sel));
+  setTimeout(updateDial);
+  return out;
+}
+function dialMark(e, m, i, strip) {                    // a station on the dial: click to tune, drag along to move, off to take away
+  if (e.button > 0) return;
+  e.stopPropagation(); e.preventDefault();
+  m.setPointerCapture?.(e.pointerId);
+  const x0 = e.clientX, y0 = e.clientY, r = strip.getBoundingClientRect();
+  let moved = false;
+  const off = ev => Math.abs(ev.clientY - (r.top + r.height / 2)) > r.height / 2 + 24;
+  m.onpointermove = ev => {
+    if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+    moved = true; m.classList.add("drag");
+    m.style.left = Math.max(2, Math.min(98, (ev.clientX - r.left) / r.width * 100)) + "%";
+    m.style.marginTop = (ev.clientY - y0) + "px";
+    m.classList.toggle("gone", off(ev));
+  };
+  m.onpointerup = async ev => {
+    m.onpointermove = m.onpointerup = null;
+    if (!moved) { DIAL.sel = DIAL.sel === i ? null : i; drawDesk(); return api("/api/dial", { play: i }).then(d => { Object.assign(DIAL, d); setTimeout(poll, 600); }).catch(err => toast(err.message)); }
+    const list = [...DIAL.dial], [p] = list.splice(i, 1);
+    if (off(ev)) {
+      DIAL.sel = null;
+      await saveDial({ dial: list }, `“${p.label || p.name}” is off the dial.`);
+      return;
+    }
+    const others = list.length, pct = (ev.clientX - r.left) / r.width * 100;
+    let at = 0;
+    for (let k = 0; k < others; k++) if (pct > dialX(k, others + 1) + (dialX(1, others + 1) - dialX(0, others + 1)) / 2) at = k + 1;
+    list.splice(at, 0, p);
+    DIAL.sel = at;
+    await saveDial({ dial: list });
+  };
+  m.onpointercancel = () => { m.onpointermove = m.onpointerup = null; drawDesk(); };
+}
+function dialSel(i) {                                  // the station picked on the dial: its own sound, like a button's
+  const p = DIAL.dial[i], nm = p.label || p.name || "";
+  const keep = (key, v) => { const list = DIAL.dial.map((x, j) => j !== i ? x : (({ [key]: _, ...rest }) => v !== "" && v != null ? { ...rest, [key]: v } : rest)(x)); saveDial({ dial: list }); };
+  const stop = x => { x.onpointerdown = e => e.stopPropagation(); x.onkeydown = e => e.stopPropagation(); return x; };
+  const snd = stop(el("select", { "aria-label": "Sound for " + nm, title: "The speaker sound this station gets when it plays" },
+    el("option", { value: "", textContent: "Sound: automatic", selected: !p.sound }),
+    ...Object.keys(EQ_PRESETS).map(n => el("option", { value: n, textContent: n, selected: n === p.sound })),
+    ...soundList().map(x => x.name).filter(n => !(n in EQ_PRESETS)).map(n => el("option", { value: n, textContent: n + " (saved)", selected: n === p.sound }))));
+  snd.onchange = () => keep("sound", snd.value);
+  if (!SOUNDS.loaded) loadFolder(SOUNDS).catch(() => {});
+  const loud = ["radio", "podcast", "book"].includes(p.kind);
+  const even = stop(el("select", { "aria-label": "Even out for " + nm, title: "Even out the volume (compression) while this plays" },
+    ...[["", "Even: radio default"], ["off", "Even: off"], ["gentle", "Even: gentle"], ["strong", "Even: strong"]]
+      .map(([v, t]) => el("option", { value: v, textContent: t, selected: (p.evenness || "") === v }))));
+  even.onchange = () => keep("evenness", even.value);
+  const amp = stop(el("select", { "aria-label": "Amp+ for " + nm, title: "Amp+ while this plays: about +6 dB louder, with a limiter" },
+    ...[["", "Amp+: radio default"], ["off", "Amp+ off"], ["on", "Amp+ on"]]
+      .map(([v, t]) => el("option", { value: v, textContent: t, selected: (p.amp_plus === true ? "on" : p.amp_plus === false ? "off" : "") === v }))));
+  amp.onchange = () => keep("amp_plus", amp.value === "on" ? true : amp.value === "off" ? false : null);
+  const takeOff = stop(el("button", { className: "plink", type: "button", textContent: "Take it off the dial" }));
+  takeOff.onclick = () => { DIAL.sel = null; saveDial({ dial: DIAL.dial.filter((_, j) => j !== i) }, `“${nm}” is off the dial.`); };
+  return el("div", { className: "dialsel" }, el("b", { textContent: `${i + 1}. ${nm}` }), snd, ...(loud ? [even, amp] : []), takeOff);
+}
+function updateDial() {                                // the needle and the lit station, live (the real knob turning moves it)
+  const strip = $("rTDial"), nd = $("rTNeedle");
+  if (!strip || !nd) return;
+  const at = dialNeedle(), n = DIAL.dial.length;
+  nd.hidden = !at;
+  if (at) { nd.style.left = dialX(at.i, n) + "%"; nd.classList.toggle("idle", S?.speaker?.playing === false); }
+  strip.classList.toggle("tuning", !!S?.dial?.tuning);
+  strip.querySelectorAll(".mark").forEach(m => m.classList.toggle("on", !!at && +m.dataset.i === at.i));
 }
 function radioBackEl() {
   const r = el("div", { className: "radio back" + (flipNow ? " flip" : ""), id: "radio" });
@@ -1963,6 +2118,7 @@ function updateRadio() {            // the live bits, without redrawing the desk
   shownButtons().forEach((b, i) => { if (pbs[i]) { pbs[i].classList.toggle("on", !!b.playing); pbs[i].classList.toggle("steps", stepsOf(b).length > 1);
     pbs[i].querySelector("span").textContent = b.label; pbs[i].querySelector("i").textContent = stepCount(b); pbs[i].querySelector("button").title = buttonTitle(b, i); } });
   $("onair").hidden = !S?.on_air || S?.speaker?.playing === false;   // (paused: not on air, whatever the station's doing)
+  updateDial();
 }
 let volTimer = null, volStep = 0;
 function volume(delta) {
@@ -1974,6 +2130,7 @@ function volume(delta) {
 let lastProg = "", lastSyncBusy = "null";
 async function poll() {
   try { S = await api("/api/status"); radioName = S.radio_name || radioName; updateRadio(); applyTheme(); } catch { return; }
+  if (!DIAL.loaded && !DIAL.loading) { DIAL.loading = true; loadDial().then(() => { if (DIAL.tuner) drawDesk(); }); }
   hearSync();
   const sb = JSON.stringify(S.sync_busy || null);     // (a sync or a copy starting, moving on or ending: the Other radios icon's badge)
   if (sb !== lastSyncBusy) { lastSyncBusy = sb; if (!dragging) drawDesk(); }
@@ -8099,6 +8256,7 @@ async function drop(src, target, ev) {
   }
   if (kind === "grille") return o.kind === "eqset" ? applySound(o) : toast("The speakers take a saved sound: drag one from the Speaker sounds folder.");
   if (kind === "preset") return setPreset(+target.dataset.n, o);
+  if (kind === "dial") return dialDrop([o], target, ev);
   const dest = O[target.dataset.target];
   if (!dest) return;
   if (dest.kind === "dj") return o.kind === "voice" ? useVoice(o) : toast("The DJ takes a voice: drag one from the Voices folder.");
@@ -8178,6 +8336,7 @@ async function dropMany(srcs, target, ev) {
   }
   if (kind === "play") return playOnTheFly(objs);
   if (kind === "preset") return setPreset(+target.dataset.n, objs);
+  if (kind === "dial") return dialDrop(objs, target, ev);
   const dest = O[target.dataset.target];
   if (!dest) return;
   if (dest.kind === "button") return srcs[0].parent === dest.id ? null : putIn(dest, objs, kind === "bstep" ? +target.dataset.k : null);

@@ -52,7 +52,7 @@ LIVE = {"dj_hooks_own", "dj_hooks_changes", "speaker_mono", "speaker_eq", "speak
         "broadcast_announcer_speed", "news_speed", "ebook_speed", "ebook_voice", "ebook_pace", "ebook_pause", "radio_stations", "buttons", "noise_on", "noise_kind", "noise_mix",
         "podcasts", "messages", "buttons_night", "buttons_bank", "buttons_auto", "broadcast_dj",
         "glow_day", "glow_night", "glow_timer", "meter_trim_db", "playlists", "knob_mode", "programmes", "programme_mode",
-        "knob_long", "power_on", "speaker_sounds", "eq_slots", "eq_by_type", "eq_auto", "ondemand_keep"}
+        "knob_long", "power_on", "dial", "dial_tunes", "speaker_sounds", "eq_slots", "eq_by_type", "eq_auto", "ondemand_keep"}
 
 CHOICES = {
     "buttons_bank": {"day", "night"},
@@ -64,6 +64,7 @@ CHOICES = {
     "broadcast_chattiness": {c.ident for c in Chattiness},
     "noise_kind": {"white", "pink", "brown", "deep", "blue", "violet", "ambient"},
     "knob_mode": {"auto", "fine", "normal", "coarse"},
+    "dial_tunes": {"dial", "all"},          # io/channels.py TUNES
     "stream_evenness": {"off", "gentle", "strong"},
 }
 RANGES = {
@@ -152,6 +153,12 @@ def _check(name: str, value):
             return podcasts_mod.validate_shows(value)
         except ValueError as e:
             raise BadSettings(f"podcasts: {e}") from None
+    if name == "dial":
+        from sleepradiopi.io.channels import validate_dial
+        try:
+            return validate_dial(value)
+        except ValueError as e:
+            raise BadSettings(f"dial: {e}") from None
     if name in ("buttons", "buttons_night"):
         try:
             return presets.validate_all(value)

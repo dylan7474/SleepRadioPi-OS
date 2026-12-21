@@ -107,6 +107,40 @@ def find_gesture(events: list, now: float):
     return last[0][2]
 
 
+MAX_DIAL = 60                         # stations on the dial
+TUNES = ("dial", "all")               # dial_tunes: what the knob tunes over (the dial; empty, all of them)
+
+
+def validate_dial(value) -> list[dict]:
+    """The dial (settings "dial"): what the knob tunes over, in order -- anything that plays (a
+    station, a receiver, an audiobook, a podcast, an album, a playlist, a theme...), each a preset
+    that may carry its own sound, evenness and amp_plus like a button. Not the things done at once
+    (actions, messages...). The same thing twice: once."""
+    if not isinstance(value, list):
+        raise ValueError("the dial is a list of things that play")
+    if len(value) > MAX_DIAL:
+        raise ValueError(f"the dial holds up to {MAX_DIAL}")
+    out: list[dict] = []
+    for p in value:
+        if not isinstance(p, dict) or p.get("kind") in presets_mod.INSTANT:
+            raise ValueError("the dial takes things that play: stations, books, podcasts, albums...")
+        v = presets_mod.validate(p)
+        if not any(presets_mod.same(v, o) for o in out):
+            out.append(v)
+    return out
+
+
+def dial_stations(conf: dict, all_stations: list[dict]) -> tuple[list[dict], str]:
+    """What the knob tunes over: (the stations, "dial" | "all"). The dial if it's chosen and has stations."""
+    try:
+        dial = validate_dial(conf.get("dial") or [])
+    except ValueError:
+        dial = []
+    if conf.get("dial_tunes", "dial") != "all" and dial:
+        return dial, "dial"
+    return all_stations, "all"
+
+
 def speak_name(name: str) -> str:
     """A station's name as the dial says it: no (brackets), and a long one cut at its
     first dash ("BritCom 3 - British Comedy Radio (Pumpkin FM OTRN)" -> "BritCom 3")."""
@@ -158,11 +192,34 @@ class KnobChannels:
         return bool((p.menu is not None and getattr(p.menu, "active", False)) or getattr(p, "eq_active", False))
 
     def _station_list(self) -> list[dict]:
+        """What the dial goes over, each with a "name" (said, and logged): the stations (name, url), or
+        the dial's presets (a station's own name; anything else, as a button calls it)."""
         try:
-            return [s for s in self.stations() if s.get("name") and s.get("url")]
+            out = []
+            for s in self.stations():
+                if s.get("kind") and s["kind"] != "radio":
+                    out.append({**s, "name": self.presets.label(s)})
+                elif s.get("name") and s.get("url"):
+                    out.append(s)
+            return out
         except Exception:
             log.exception("knob: the station list")
             return []
+
+    def status(self) -> dict:
+        """For the page's dial: in tuning mode or not, where the dial is in what it tunes over."""
+        with self._lock:
+            out = {"tuning": self.active, "on": self._on if self.active else None,
+                   "n": len(self._list) if self.active else None}
+        try:                                 # (what's playing, as a place on what it tunes over: the needle at rest)
+            now = self.presets.current()
+            items = self.stations()
+            out["playing"] = next((i for i, s in enumerate(items) if presets_mod.same(
+                presets_mod.validate(s) if s.get("kind") else
+                presets_mod.validate({"kind": "radio", "name": s["name"], "url": s["url"], "info": s.get("info", "")}), now)), None)
+        except Exception:
+            out["playing"] = None
+        return out
 
     def bake(self) -> None:
         """Have the names made ahead (at start, and coming in: the list may have changed)."""
@@ -235,6 +292,8 @@ class KnobChannels:
     def _preset(self, i: int) -> dict | None:
         s = self._list[i]
         try:
+            if s.get("kind"):                    # (on the dial: a preset, its own sound and all)
+                return presets_mod.validate({k: v for k, v in s.items() if not (k == "name" and s["kind"] != "radio")})
             return presets_mod.validate({"kind": "radio", "name": s["name"], "url": s["url"], "info": s.get("info", "")})
         except ValueError:
             return None
@@ -322,7 +381,7 @@ class KnobChannels:
         if preset is None:
             return
         if not presets_mod.same(preset, self.presets.current()):
-            log.info("knob: tuning: %s tuned", preset["name"])
+            log.info("knob: tuning: %s tuned", self._list[k]["name"])
             self.presets._play(preset, "the dial")
         with self._lock:
             self._waiting, self._waiting_since = preset, self.clock()
@@ -350,7 +409,11 @@ class KnobChannels:
             return False
         if preset is None:
             return True                      # (not on a station: what was on, playing)
-        return presets_mod.same(preset, self.presets.current()) and bool(getattr(self.presets.station, "radio_playing", False))
+        return presets_mod.same(preset, self.presets.current()) and self._has_sound(preset)
+
+    def _has_sound(self, preset: dict) -> bool:
+        """A station's sound is on air once its stream is (radio_playing); a book, an album... at once."""
+        return preset["kind"] != "radio" or bool(getattr(self.presets.station, "radio_playing", False))
 
     def tick(self) -> None:
         """The station heard for SETTLED_S and the knob left alone as long: back to the volume."""
@@ -375,9 +438,8 @@ class KnobChannels:
             preset, since = self._waiting, self._waiting_since
         if preset is None:
             return True
-        st = self.presets.station
         playing = presets_mod.same(preset, self.presets.current())
-        if (playing and getattr(st, "radio_playing", False)) or not playing \
+        if (playing and self._has_sound(preset)) or not playing \
                 or self.clock() - since > SOUND_WAIT_S or getattr(self.control, "paused", False):
             with self._lock:
                 if self._waiting is not preset:
