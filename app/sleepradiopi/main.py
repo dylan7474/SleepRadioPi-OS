@@ -851,9 +851,8 @@ def main() -> None:
                                       count=presets_mod.MAX_N if cathedral else presets_mod.N, selector=cathedral,
                                       slots={"knob_long": settings.knob_long, "power_on": settings.power_on})
         presets.keep_auto()
-        if station._has_voice:
-            # A button with steps says the one it landed on (and the knob's channel mode, spoken,
-            # each button it moves to; the cathedral's selector, neither unless that): made ahead, in the
+        if station._has_voice and not cathedral:
+            # A button with steps says the one it landed on: the names are made ahead, in the
             # background (again if the voice, its speed or its volume changes); pips until then.
             from sleepradiopi.io.button_names import Names
             presets.names = Names(station.render_speech, Path.home() / ".cache" / "sleepradiopi" / "buttons",
@@ -896,8 +895,26 @@ def main() -> None:
         said = [-1e9]
         twist = Twist(lambda: _knob_twist(announcer, said), on_step=lambda: presets._clip(tick, "Button"))
         # The knob twisted left, right, left (not pressed): a tuning dial till it's pressed, if the settings say so (io/channels.py)
-        from sleepradiopi.io.channels import KnobChannels
-        channels = KnobChannels(control, presets)
+        from sleepradiopi.io import channels as channels_mod
+
+        def _dial_stations() -> list[dict]:          # the station list, as the page's Radio has it
+            saved = load(args.config).radio_stations
+            if saved is None:
+                return [dict(s) for s in radio_mod.DEFAULT_STATIONS]
+            try:
+                return radio_mod.validate_stations(saved)
+            except ValueError:
+                return []
+        dial_names = None
+        if station._has_voice:                      # each station's name, made ahead, briskly (io/button_names.py)
+            from sleepradiopi.io.button_names import Names
+            dial_names = Names(lambda text: station.render_speech(text, speed=channels_mod.BRISK),
+                               Path.home() / ".cache" / "sleepradiopi" / "dial",
+                               key=lambda: f"{station.dj_voice}|{channels_mod.BRISK}|{station.announcer_volume}",
+                               ready=on_air)
+        channels = channels_mod.KnobChannels(control, presets, stations=_dial_stations, names=dial_names)
+        control.on_knob_channels = channels.bake     # switched on from the page: the names made at once
+        channels.bake()
         knob = Knob(channels.turn, channels.press,
                     devices=Path(os.environ.get("SLEEPRADIOPI_INPUT_DIR", "/dev/input")),
                     on_long_press=presets.knob_long, buttons=buttons, chord=chord, raw_keys=raw_keys,

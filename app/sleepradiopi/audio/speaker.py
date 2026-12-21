@@ -761,7 +761,7 @@ class SpeakerControl:
 
     def set_knob_channels(self, mode: str) -> None:
         """Tuning mode (io/channels.py): the knob's left-right-left twist makes it a tuning
-        dial over the buttons -- off, numbers or spoken (what's said at each channel)."""
+        dial over the radio's stations -- "off" or "spoken" (on)."""
         from sleepradiopi.io import channels as _ch
         mode = _ch.OLD.get(mode, mode)
         if mode not in _ch.MODES:
@@ -770,6 +770,9 @@ class SpeakerControl:
             self.knob_channels = mode
             self._save_setting("knob_channels", mode)
         log.info("speaker: knob tuning mode %s", self.knob_channels)
+        hook = getattr(self, "on_knob_channels", None)      # (main: the dial's names made at once)
+        if hook is not None:
+            hook()
 
     @property
     def paused(self) -> bool:

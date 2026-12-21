@@ -1,44 +1,47 @@
-"""Tuning mode: the volume knob as a radio's tuning dial, for a radio with only the knob.
+"""Tuning mode: the volume knob as a radio's tuning dial over all its stations.
 
 Twisted left, right, left -- NOT pressed, GESTURE_CLICKS or more each way, all of it
 inside GESTURE_WINDOW_S (a stop of up to PAUSE_S inside it is fine) -- the knob stops
 being the volume: the volume goes back to where it was before the twist (the twist
-itself turned it), a rising beep says so, and now it's a tuning dial over the preset
-buttons that hold something to listen to (a station, music, a podcast, a book: the
-buttons doing an action -- the time, the news, a sleep time -- aren't on the dial).
+itself turned it), a rising beep says so, and the knob is a tuning dial over the
+radio's station list (the page's Radio: stations, receivers, the lot, in its order),
+starting from the one that's playing.
 
-CLICKS_PER_CHANNEL clicks move one channel: right up the buttons, left down. The dial
-stops at the ends -- turning past the first or the last gives a low beep. Each
-channel reached is said by its number ("numbers": "Three" for button three) or by
-name ("spoken") -- both made ahead by io/button_names.py, so there's no waiting --
-pips until they're made, or on a radio with no voice. Left on a channel for
-TUNE_AFTER_S it's tuned (the step that button was last on, or its first that's
-something to listen to); turning on drops a slow or broken station at once. So
-spinning past three channels doesn't start three streams.
+CLICKS_PER_STATION clicks move one station: right down the list, left back up. The
+dial stops at the ends -- turning past the first or the last gives a low beep. Each
+station reached is said by name at once: made ahead in the DJ's voice but brisker
+(BRISK), shortened for saying (speak_name: "BritCom 3", not the whole of "BritCom 3 -
+British Comedy Radio (Pumpkin FM OTRN)"), and cut off by the next click; a tick
+until the names are made (a minute or two after it's switched on or the list
+changes), or on a radio with no voice. Nothing tunes while turning.
 
-A press of the knob is the only way out: a pip, and the knob is the volume again
-(a channel just reached, not tuned yet, is tuned first). There's no timeout. In
-the volume, the press is pause / play as ever. Pressed and turned (seeking, the
-Wi-Fi twist: io/knob.py) is untouched, as are the page's volume and buttons.
+The press: on a station that isn't playing, it starts it -- and the dial stays, so a
+slow or broken station is just turned past; on the one that's playing, it's the way
+out: a pip, and the knob is the volume again. There's no timeout. In the volume, the
+press is pause / play as ever. Pressed and turned (seeking, the Wi-Fi twist:
+io/knob.py) is untouched, as are the page's volume and buttons.
 
-Nothing is written to the card: tuning is a button press like any other.
+Nothing is written to the card but the names' sound files (the cache, like the
+buttons' names).
 
-How it came to be (Phonette, 2026-12-21): first one channel a click, tuned 2 s after
-the last -- too quick, and slow stations made it muddled; the listener asked for a
-dial: 5 clicks a channel, stops at the ends, a press to leave. The twist was found
-too tightly timed: now a 3 s window and a stop allowed, with 4 clicks each way to
-make up for it (counted, not guessed: test_knob_channels.py -- 1 accidental twist in
-20000 random volume turns; 15 with 3 clicks).
+How it came to be (Phonette, 2026-12-21): first one preset button a click, tuned 2 s
+after the last -- too quick, muddled by slow stations; then a dial over the buttons;
+then, as the listener asked: all the stations, the name said quickly, a press to
+start one, a press on the playing one to leave. The twist was found too tightly
+timed: now a 3 s window and a stop allowed, with 4 clicks each way to make up for it
+(counted, not guessed: test_knob_channels.py -- 1 accidental twist in 20000 random
+volume turns; 15 with 3 clicks).
 
 Why left-right-left: setting the volume often goes a click or two down, up, down; a
 deliberate flick each way doesn't. (The Wi-Fi twist is the other way round and
-pressed.) Off unless the radio's settings say "numbers" or "spoken" (knob_channels):
-a radio like Carisbrooke keeps its one theme.
+pressed.) Off unless the radio's settings say "spoken" (knob_channels): a radio like
+Carisbrooke keeps its one theme.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -48,16 +51,17 @@ from sleepradiopi.io import presets as presets_mod
 
 log = logging.getLogger(__name__)
 
-MODES = ("off", "numbers", "spoken")  # knob_channels ("ticks", the first name for numbers, is read as it)
-OLD = {"ticks": "numbers"}
+MODES = ("off", "spoken")             # knob_channels (on: "spoken")
+OLD = {"ticks": "spoken", "numbers": "spoken"}     # (what it was called while it was tried)
 GESTURE = (-1, 1, -1)                 # left, right, left
 GESTURE_CLICKS = 4                    # at least this many clicks each way...
 GESTURE_MAX = 10                      # ...and no more (a long turn down isn't the twist's first leg)
 GESTURE_WINDOW_S = 3.0                # the whole twist inside this
 PAUSE_S = 1.0                         # a stop this long between clicks: what went before isn't the twist
 FLICK_GAP_S = 0.25                    # clicks closer than this to the last are the twist's own flick running on
-CLICKS_PER_CHANNEL = 5                # the dial: this many clicks a channel
-TUNE_AFTER_S = 1.0                    # left on a channel this long: it's tuned
+CLICKS_PER_STATION = 2                # the dial: this many clicks a station (about 10 a turn of the knob)
+BRISK = 1.15                          # the names' pace (x the voice's own; the DJ's is usually slower)
+SHORT_WORDS = 4                       # a name longer than this is cut at its first " - " to be said
 
 
 def find_gesture(events: list, now: float) -> float | None:
@@ -86,36 +90,40 @@ def find_gesture(events: list, now: float) -> float | None:
     return last[0][3]
 
 
-def number(index: int) -> str:
-    """What's said for a button: "One." for the first."""
-    return presets_mod.WORDS[index].capitalize() + "."
+def speak_name(name: str) -> str:
+    """A station's name as the dial says it: no (brackets), and a long one cut at its
+    first dash ("BritCom 3 - British Comedy Radio (Pumpkin FM OTRN)" -> "BritCom 3")."""
+    s = re.sub(r"\s*[(\[][^)\]]*[)\]]", "", name).strip() or name.strip()
+    if len(s.split()) > SHORT_WORDS:
+        head = re.split(r"\s+[-–—|]\s+", s, maxsplit=1)[0].strip()
+        if head:
+            s = head
+    return s.replace(" — ", ", ").replace(" – ", ", ")
 
 
-def words(count: int) -> list[str]:
-    """The numbers to have made ahead."""
-    return [number(i) for i in range(min(count, len(presets_mod.WORDS)))]
-
-
-def listenable(button) -> list[int]:
-    """The steps of a button that are something to listen to (not an action)."""
-    return [k for k, p in enumerate(presets_mod.steps(button)) if p["kind"] not in presets_mod.INSTANT]
+def spoken_names(stations: list[dict]) -> list[str]:
+    """What's said for each station: shortened, unless that makes two the same."""
+    short = [speak_name(s["name"]) for s in stations]
+    return [sh if short.count(sh) == 1 else s["name"].replace(" — ", ", ") for sh, s in zip(short, stations)]
 
 
 class KnobChannels:
     """Sits between the knob and the speaker: turns go to the volume, or (in tuning
-    mode) to the dial; a press is pause / play, or (tuning) back to the volume."""
+    mode) to the dial; a press is pause / play, or (tuning) starts a station or leaves."""
 
-    def __init__(self, control, presets, clock: Callable[[], float] = time.monotonic,
-                 timer: Callable = threading.Timer) -> None:
-        self.control, self.presets = control, presets
-        self.clock, self._timer_cls = clock, timer
+    def __init__(self, control, presets, stations: Callable[[], list[dict]] = lambda: [],
+                 names=None, clock: Callable[[], float] = time.monotonic) -> None:
+        """stations(): the radio's station list, as the page has it; names: the dial's
+        made-ahead names (io/button_names.Names, at BRISK), or None (ticks)."""
+        self.control, self.presets, self.stations, self.names = control, presets, stations, names
+        self.clock = clock
         self._lock = threading.Lock()
         self._events: list = []          # recent volume turns: (when, clicks, volume before)
         self.active = False              # in tuning mode
-        self._on: int | None = None      # the button the dial's on (None: none yet)
-        self._tuned: int | None = None   # the button last tuned from the dial (or playing when it came in)
-        self._acc = 0                    # clicks towards the next channel (+ right, - left)
-        self._timer = None
+        self._list: list[dict] = []      # the stations, as they were when it came in
+        self._said: list[str] = []
+        self._on: int | None = None      # where the dial is in them (None: nowhere yet)
+        self._acc = 0                    # clicks towards the next station (+ right, - left)
         self._last_click = 0.0
         self._flick = False              # the twist's last flick may still be running on
 
@@ -129,6 +137,22 @@ class KnobChannels:
         """The service menu or EQ mode has the knob and buttons: leave them be."""
         p = self.presets
         return bool((p.menu is not None and getattr(p.menu, "active", False)) or getattr(p, "eq_active", False))
+
+    def _station_list(self) -> list[dict]:
+        try:
+            return [s for s in self.stations() if s.get("name") and s.get("url")]
+        except Exception:
+            log.exception("knob: the station list")
+            return []
+
+    def bake(self) -> None:
+        """Have the names made ahead (when it's switched on, at start, and coming in: the list may have changed)."""
+        if self.names is None or self.mode == "off":
+            return
+        try:
+            self.names.want(spoken_names(self._station_list()))
+        except Exception:
+            log.exception("knob: the dial's names")
 
     # --- the knob ---
     def turn(self, clicks: int) -> None:
@@ -164,135 +188,88 @@ class KnobChannels:
                     self._enter(before, now)
 
     def press(self) -> None:
-        """The knob pressed (a short press): pause / play, or -- tuning -- back to the volume."""
-        if self.active:
+        """The knob pressed (a short press): pause / play; tuning, start the station
+        the dial's on -- or, on the one that's playing, back to the volume."""
+        if not self.active:
+            self.control.toggle()
+            return
+        with self._lock:
+            on = self._on
+            preset = self._preset(on) if on is not None else None
+        if preset is None or presets_mod.same(preset, self.presets.current()):
             self._leave()
             return
-        self.control.toggle()
+        log.info("knob: tuning: %s started", preset["name"])
+        self.presets._play(preset, "the dial")
 
     # --- tuning mode ---
-    def _channels(self) -> list[int]:
-        return [i for i, b in enumerate(self.presets.presets) if listenable(b)]
+    def _preset(self, i: int) -> dict | None:
+        s = self._list[i]
+        try:
+            return presets_mod.validate({"kind": "radio", "name": s["name"], "url": s["url"], "info": s.get("info", "")})
+        except ValueError:
+            return None
 
     def _playing(self) -> int | None:
         now = self.presets.current()
-        for i in self._channels():
-            if any(presets_mod.same(p, now) for p in presets_mod.steps(self.presets.presets[i])):
+        for i in range(len(self._list)):
+            p = self._preset(i)
+            if p is not None and presets_mod.same(p, now):
                 return i
         return None
 
     def _enter(self, volume_before: int, now: float) -> None:
         self.control.set_volume(volume_before)       # (the twist turned it: back as it was)
-        if not self._channels():
-            log.info("knob: tuning twist, but no button holds anything to listen to")
+        stations = self._station_list()
+        if not stations:
+            log.info("knob: tuning twist, but there are no stations")
             self._clip(beep((440.0, 330.0)))
             return
-        playing = self._playing()
         with self._lock:
+            self._list, self._said = stations, spoken_names(stations)
             self.active, self._acc, self._last_click, self._flick = True, 0, now, True
-            self._on = self._tuned = playing
-        log.info("knob: tuning mode (%s), on %s", self.mode, "button %d" % (playing + 1) if playing is not None else "none")
+            self._on = self._playing()
+        log.info("knob: tuning mode, %d stations, on %s", len(stations),
+                 stations[self._on]["name"] if self._on is not None else "none of them")
         self._clip(beep((660.0, 990.0)))
+        self.bake()
 
     def _dial(self, clicks: int):
-        """CLICKS_PER_CHANNEL clicks a channel; a low beep turning past either end."""
-        chans = self._channels()
-        if not chans:
-            return None
+        """CLICKS_PER_STATION clicks a station; a low beep turning past either end."""
         if self._acc * clicks < 0:
             self._acc = 0                    # (turned back: counts from here)
         self._acc += clicks
-        if abs(self._acc) < CLICKS_PER_CHANNEL:
+        if abs(self._acc) < CLICKS_PER_STATION:
             return None
         way = 1 if self._acc > 0 else -1
         self._acc = 0
-        if self._on in chans:
-            k = chans.index(self._on) + way
-        else:                                # not on a button yet: the first (right) or the last (left)
-            k = 0 if way > 0 else len(chans) - 1
-        if not 0 <= k < len(chans):
-            log.info("knob: tuning: the %s end", "top" if way > 0 else "bottom")
+        n = len(self._list)
+        k = (self._on + way) if self._on is not None else (0 if way > 0 else n - 1)
+        if not 0 <= k < n:
+            log.info("knob: tuning: the %s of the list", "end" if way > 0 else "start")
             return lambda: self._clip(beep((220.0,), each_s=0.25))
-        self._on = chans[k]
-        self._arm(self._on)
-        index = self._on
-        return lambda: self._cue(index)
+        self._on = k
+        said, name = self._said[k], self._list[k]["name"]
+        return lambda: self._cue(said, name)
 
-    def _cue(self, index: int) -> None:
-        """Where the dial's got to: the button's number or name (pips till they're made)."""
-        button = self.presets.presets[index]
-        chain = presets_mod.steps(button)
-        k = self._step_of(index, button)
-        sound, said = None, "pips (the words aren't made yet)"
-        if self.mode == "spoken" and chain:
-            sound = self._name(presets_mod.spoken(chain[k], self.presets.label(chain[k])))
-            said = "its name"
-        if sound is None:
-            sound, said = self._name(number(index), always=True), "its number"
-        if sound is None:
-            sound, said = presets_mod.step_pips(index + 1), "pips (the words aren't made yet)"
-        log.info("knob: tuning: button %d (%s): %s", index + 1, self.presets.label(chain[k]) if chain else "empty", said)
+    def _cue(self, said: str, name: str) -> None:
+        """The station's name, said at once (a tick till it's made)."""
+        sound = None
+        if self.names is not None:
+            try:
+                sound = self.names.clip(said)
+            except Exception:
+                log.exception("knob: a station's name")
+        how = "its name"
+        if sound is None or not len(sound):
+            sound, how = pip(0.03), "a tick (its name isn't made yet)"
+        log.info("knob: tuning: %s: %s", name, how)
         self._clip(sound)
 
-    def _name(self, text: str, always: bool = False):
-        """A made-ahead line (None till it's made). always: even with the DJ off."""
-        p = self.presets
-        if p.names is None or not getattr(p.station, "_has_voice", False):
-            return None
-        if not always and not getattr(p.station, "dj_on", True):
-            return None
-        try:
-            clip = p.names.clip(text)
-        except Exception:
-            log.exception("knob: channel name")
-            return None
-        return clip if clip is not None and len(clip) else None
-
-    def _step_of(self, index: int, button) -> int:
-        """The step a button plays from the dial: the one it was last on, if that's
-        something to listen to; else its first that is."""
-        ok = listenable(button)
-        k = self.presets._at.get((self.presets.bank, index), ok[0] if ok else 0)
-        return k if k in ok else (ok[0] if ok else 0)
-
-    def _arm(self, index: int) -> None:
-        self._disarm()
-        t = self._timer = self._timer_cls(TUNE_AFTER_S, self._tune, args=(index,))
-        t.daemon = True
-        t.start()
-
-    def _disarm(self) -> None:
-        if self._timer is not None:
-            self._timer.cancel()
-            self._timer = None
-
-    def _tune(self, index: int) -> None:
-        """Left on a channel: tune it (staying in tuning mode)."""
-        with self._lock:
-            if not self.active or self._on != index:
-                return
-            self._timer = None
-            if self._tuned == index:
-                return                       # (back where it was: it's on already)
-            self._tuned = index
-        if self._busy():
-            return
-        button = self.presets.presets[index]
-        if not listenable(button):
-            return
-        log.info("knob: tuning: button %d tuned", index + 1)
-        self.presets._step(index, self._step_of(index, button), quiet=True)
-
     def _leave(self) -> None:
-        """The press: back to the volume (a channel just reached is tuned first)."""
         with self._lock:
             if not self.active:
                 return
-            pending = self._on if self._timer is not None else None
-            self._disarm()
-        if pending is not None:
-            self._tune(pending)
-        with self._lock:
             self.active = False
         log.info("knob: tuning mode left; the knob is the volume again")
         self._clip(pip())

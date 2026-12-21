@@ -222,8 +222,6 @@ def build(ctx):
             speaker.set_knob_mode(settings["knob_mode"])
         if "knob_channels" in changed and speaker is not None:
             speaker.set_knob_channels(settings["knob_channels"])
-            if presets is not None:
-                presets.bake()
         if "messages" in changed:
             station.set_messages(settings["messages"])
         if changed & set(presets_mod.SLOTS) and presets is not None:

@@ -1072,10 +1072,11 @@ class Station:
         self.history.appendleft({"kind": "news", "text": "The news, by request", "at": time.time()})
         return pcm.speech_pcm(samples, rate, self.announcer_volume)
 
-    def render_speech(self, text: str) -> np.ndarray:
+    def render_speech(self, text: str, speed: float | None = None) -> np.ndarray:
         """Say text in the DJ voice, as int16 stereo, now (blocking): for things
-        outside the show, like the spoken address. Needs a voice."""
-        samples, rate = self.tts.synth(self.dj_voice, text, self.config.announcer_speed)
+        outside the show, like the spoken address. Needs a voice. speed: a pace of
+        its own (the knob's tuning dial says names briskly), else the DJ's."""
+        samples, rate = self.tts.synth(self.dj_voice, text, speed or self.config.announcer_speed)
         return pcm.speech_pcm(samples, rate, self.announcer_volume)
 
     @property

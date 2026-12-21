@@ -64,7 +64,7 @@ CHOICES = {
     "broadcast_chattiness": {c.ident for c in Chattiness},
     "noise_kind": {"white", "pink", "brown", "deep", "blue", "violet", "ambient"},
     "knob_mode": {"auto", "fine", "normal", "coarse"},
-    "knob_channels": {"off", "numbers", "spoken", "ticks"},     # io/channels.py MODES ("ticks": numbers' old name)
+    "knob_channels": {"off", "spoken", "numbers", "ticks"},     # io/channels.py MODES (+ OLD: names it had while tried)
     "stream_evenness": {"off", "gentle", "strong"},
 }
 RANGES = {
