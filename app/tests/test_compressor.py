@@ -116,3 +116,53 @@ def test_the_setting_from_the_web_and_in_the_config(tmp_path: Path, monkeypatch)
     with pytest.raises(ValueError):
         control.set_evenness("max")
     assert compressor.MODE == "gentle"
+
+
+# --- a button's own loudness: its evenness, and Amp+ -----------------------------------------------
+
+def run_own(x: np.ndarray, mode: str | None, amp_plus: bool) -> np.ndarray:
+    """As run(), with a button's mode and Amp+ (the station's own chain: the Leveller's extra into the Evener)."""
+    lev, ev = Leveller(amp_plus=amp_plus), compressor.Evener(mode, amp_plus)
+    return np.concatenate([ev.process(lev.process(x[i:i + 1024]), lev.extra) for i in range(0, len(x), 1024)])
+
+
+def test_a_buttons_evenness_is_used_instead_of_the_radios(monkeypatch) -> None:
+    monkeypatch.setattr(compressor, "MODE", "off")
+    ev = compressor.Evener("strong")
+    ev.process(tone(0.1, -30))
+    assert ev.mode == "strong"
+    monkeypatch.setattr(compressor, "MODE", "strong")
+    ev = compressor.Evener("off")
+    x = tone(0.1, -30)
+    assert np.array_equal(ev.process(x), x)                 # off on the button: off, whatever the radio's setting
+
+
+def test_amp_plus_lifts_a_very_quiet_stream_further(monkeypatch) -> None:
+    monkeypatch.setattr(compressor, "MODE", "off")
+    x = tone(12, -35)                                        # 16 dB under the Leveller's target
+    plain, plus = run_own(x, None, False), run_own(x, None, True)
+    tail = slice(-RATE * 2, None)
+    assert db(plain[tail]) == pytest.approx(-35 + 6, abs=0.7)          # the usual most: +6 dB
+    assert db(plus[tail]) == pytest.approx(-35 + 12, abs=0.7)          # Amp+: up to +12 dB
+
+
+def test_amp_plus_does_not_lift_a_stream_that_is_loud_enough(monkeypatch) -> None:
+    monkeypatch.setattr(compressor, "MODE", "off")
+    x = tone(12, -19)
+    tail = slice(-RATE * 2, None)
+    assert db(run_own(x, None, True)[tail]) == pytest.approx(db(run_own(x, None, False)[tail]), abs=0.3)
+
+
+def test_amp_plus_never_clips(monkeypatch) -> None:
+    monkeypatch.setattr(compressor, "MODE", "off")
+    x = tone(10, -35)
+    x[RATE * 8:RATE * 8 + RATE // 2] = tone(0.5, -3)       # a loud moment once the lift is on
+    y = run_own(x, None, True).astype(np.float64) / 32768
+    assert np.max(np.abs(y)) <= compressor.CEILING + 0.01
+
+
+def test_the_leveller_says_its_lift() -> None:
+    lev = Leveller(amp_plus=True)
+    for i in range(40):
+        lev.process(tone(0.25, -40))
+    assert lev.lift_db == pytest.approx(12.0, abs=0.2) and lev.extra == pytest.approx(2.0, abs=0.05)

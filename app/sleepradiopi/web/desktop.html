@@ -385,6 +385,9 @@
   .row .len { color: var(--dim); font-variant-numeric: tabular-nums; }
   .row.hasSound { grid-template-columns: 28px minmax(0, 1fr) auto auto auto; }
   .row .stepsound { max-width: 150px; font-size: 12px; }
+  .row.hasLoud { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto auto; }
+  .row.hasLoud:not(.hasSound) { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto; }
+  .row .steploud { max-width: 130px; font-size: 12px; }
   .row .play { border: 0; background: none; color: var(--amber); width: 26px; height: 22px; border-radius: 5px; }
   .row .play:hover { background: #f2b24a22; }
 
@@ -2148,10 +2151,27 @@ function buttonView(o, box) {
       snd.onchange = () => saveBox(o, stepsOf(b).map((x, j) => j === k ? (({ sound, ...rest }) => snd.value ? { ...rest, sound: snd.value } : rest)(x) : x));
       if (!SOUNDS.loaded) loadFolder(SOUNDS).then(() => { if (W.some(w => w.id === o.id)) drawDesk(); }).catch(() => {});
     }
+    let even = null, amp = null;
+    if (["radio", "podcast", "book"].includes(st.preset.kind)) {   // a stream's own loudness while it plays (empty: the radio's setting)
+      const keep = (key, v) => saveBox(o, stepsOf(b).map((x, j) => j === k ? (({ [key]: _, ...rest }) => v ? { ...rest, [key]: v } : rest)(x) : x));
+      even = el("select", { className: "steploud", "aria-label": "Even out the volume for " + st.label,
+                            title: "Even out the volume (compression) while this plays · Radio default: the setting in Speakers" },
+        ...[["", "Even: radio default"], ["off", "Even: off"], ["gentle", "Even: gentle"], ["strong", "Even: strong"]]
+          .map(([v, t]) => el("option", { value: v, textContent: t, selected: (st.preset.evenness || "") === v })));
+      even.onchange = () => keep("evenness", even.value);
+      amp = el("select", { className: "steploud", "aria-label": "Amp+ for " + st.label,
+                           title: "Amp+: a quiet stream may be lifted up to +12 dB (instead of +6), worked out as it plays, with a limiter so it can't clip" },
+        el("option", { value: "", textContent: "Amp+ off", selected: !st.preset.amp_plus }),
+        el("option", { value: "on", textContent: "Amp+ on", selected: !!st.preset.amp_plus }));
+      amp.onchange = () => keep("amp_plus", amp.value === "on");
+      for (const x of [even, amp]) { x.onpointerdown = e => e.stopPropagation(); x.onkeydown = e => e.stopPropagation(); }
+    }
     if (snd) li.classList.add("hasSound");
+    if (even) li.classList.add("hasLoud");
+    const boost = st.playing && S?.loudness?.amp_plus && S.loudness.boost_db != null ? ` · Amp+ ${S.loudness.boost_db > 0 ? "+" : ""}${S.loudness.boost_db} dB` : "";
     li.append(el("span", { className: "n", textContent: o.slot ? "" : k + 1 }),
-              el("b", { className: st.playing ? "playing" : "" }, st.label, el("small", { textContent: KIND[it.kind] + (st.playing ? (S?.speaker?.playing === false ? " · tuned, paused" : " · playing") : "") })),
-              el("span", { className: "len", textContent: st.named === false ? "pips, until its name is made" : "", title: st.named === false ? "The radio is making its spoken name; until then it gives pips" : "" }), ...(snd ? [snd] : []), p);
+              el("b", { className: st.playing ? "playing" : "" }, st.label, el("small", { textContent: KIND[it.kind] + (st.playing ? (S?.speaker?.playing === false ? " · tuned, paused" : " · playing") : "") + boost })),
+              el("span", { className: "len", textContent: st.named === false ? "pips, until its name is made" : "", title: st.named === false ? "The radio is making its spoken name; until then it gives pips" : "" }), ...(snd ? [snd] : []), ...(even ? [even, amp] : []), p);
     li._src = src;
     li.addEventListener("pointerdown", e => press(e, li, src));
     ul.append(li);

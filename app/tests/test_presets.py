@@ -739,3 +739,32 @@ def test_saved_speaker_sounds_are_checked() -> None:
                 [{"name": "A", "highpass": 999}], [{"name": "A", "mono": "yes"}], "x", [{"name": "A"}] * 21):
         with pytest.raises(ValueError):
             validate_sounds(bad)
+
+
+def test_a_stream_button_keeps_its_evenness_and_amp_plus() -> None:
+    from sleepradiopi.io import presets as pm
+    st = {"kind": "radio", "name": "Quiet FM", "url": "http://q/"}
+    assert pm.validate(st | {"evenness": "strong", "amp_plus": True})["evenness"] == "strong"
+    assert pm.validate(st | {"evenness": "strong", "amp_plus": True})["amp_plus"] is True
+    out = pm.validate(st | {"amp_plus": False})
+    assert "amp_plus" not in out and "evenness" not in out           # nothing set: the radio's own setting
+    with pytest.raises(ValueError):
+        pm.validate(st | {"evenness": "loud"})
+    with pytest.raises(ValueError):
+        pm.validate(st | {"amp_plus": "yes"})
+    assert pm.loudness(pm.validate(st | {"amp_plus": True})) == {"amp_plus": True}
+    assert pm.loudness(pm.validate(st)) is None
+
+
+def test_a_buttons_loudness_goes_with_what_it_plays() -> None:
+    from sleepradiopi.io import presets as pm
+    calls = []
+
+    class Station:
+        artist = profile = source = None
+        _has_voice = False
+        def tune(self, s, loudness=None): calls.append((s["name"], loudness))
+    p = pm.Presets(Station(), None, None, [], count=4)
+    p.apply(pm.validate({"kind": "radio", "name": "Quiet FM", "url": "http://q/", "evenness": "gentle", "amp_plus": True}))
+    p.apply(pm.validate({"kind": "radio", "name": "Plain FM", "url": "http://p/"}))
+    assert calls == [("Quiet FM", {"evenness": "gentle", "amp_plus": True}), ("Plain FM", None)]

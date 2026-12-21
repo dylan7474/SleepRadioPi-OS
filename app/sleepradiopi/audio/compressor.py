@@ -10,7 +10,9 @@ jumps (no zipper noise). A limiter keeps the peaks under CEILING, from the first
 known (pcm.LOUDNESS_TARGET_RMS, ~-19 dBFS) and the settings mean the same on every station.
 
 MODE is the setting (stream_evenness): "off", "gentle" or "strong", read by each Evener on every block, so a change is
-heard at once. In numpy: a few dozen steps a block, well under 1% of a core on a PC.
+heard at once. A button can give its stream its own mode instead (Evener(mode)), and Amp+ (Evener(amp_plus=True)): the
+Leveller may then lift a quiet stream further than its usual +6 dB, the extra (`extra`, worked out on the fly by the
+Leveller) is put on here in floating point, and the limiter is always on so the extra can't clip. In numpy: a few dozen steps a block, well under 1% of a core on a PC.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ MODES = ("off", "gentle", "strong")
 PRESETS = {                  # target dBFS, ratio, attack ms, release ms, most lift dB, floor dBFS
     "gentle": (-21.0, 2.0, 20.0, 1500.0, 9.0, -50.0),
     "strong": (-21.0, 4.0, 10.0, 1000.0, 15.0, -55.0),
+    "limit": (-21.0, 1.0, 10.0, 1000.0, 0.0, -50.0),     # (ratio 1: no compression, only the limiter -- Amp+ with "off")
 }
 MODE = "off"
 
@@ -90,17 +93,23 @@ class Compressor:
 
 
 class Evener:
-    """One stream's: int16 blocks in and out, as MODE says now (a fresh compressor when it changes)."""
+    """One stream's: int16 blocks in and out, as its button's mode says, else MODE now (a fresh compressor when it
+    changes). With Amp+ the limiter is always on, and `extra` (a gain, 1.0 or more) is put on before it."""
 
-    def __init__(self) -> None:
+    def __init__(self, mode: str | None = None, amp_plus: bool = False) -> None:
+        self.own = mode               # the button's mode (None: the radio's, MODE)
+        self.amp_plus = amp_plus
         self.mode = "off"
         self.comp: Compressor | None = None
 
-    def process(self, block: np.ndarray) -> np.ndarray:
-        if MODE != self.mode:
-            self.mode = MODE
-            self.comp = Compressor(*PRESETS[MODE]) if MODE in PRESETS else None
+    def process(self, block: np.ndarray, extra: float = 1.0) -> np.ndarray:
+        want = self.own or MODE
+        if want == "off" and self.amp_plus:
+            want = "limit"
+        if want != self.mode:
+            self.mode = want
+            self.comp = Compressor(*PRESETS[want]) if want in PRESETS else None
         if self.comp is None or len(block) == 0:
             return block
-        y = self.comp.process(block.astype(np.float32) / 32768.0)
+        y = self.comp.process(block.astype(np.float32) * (max(1.0, extra) / 32768.0))
         return np.clip(np.rint(y * 32767.0), -32768, 32767).astype(np.int16)

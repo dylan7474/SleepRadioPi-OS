@@ -490,16 +490,29 @@ def icy_title(meta: bytes) -> str | None:
 
 # --- levelling ------------------------------------------------------------------------
 
+AMP_PLUS_HI = 4.0               # Amp+ on a button: a quiet stream may be lifted up to +12 dB (instead of +6)
+
+
 class Leveller:
     """A slow automatic gain, so stations sit near the show's music level
     (pcm.LOUDNESS_TARGET_RMS, ~-19 dBFS) instead of jumping out at you: the
-    loudness is measured over several seconds and the gain follows it gently."""
+    loudness is measured over several seconds and the gain follows it gently.
+    It lifts by at most `hi`; with amp_plus (a button's Amp+) it may want up to
+    AMP_PLUS_HI, and what is over `hi` is left in `extra` for the Evener
+    (audio/compressor.py), which puts it on in floating point with its limiter."""
 
     def __init__(self, target: float = pcm.LOUDNESS_TARGET_RMS, tau_s: float = 8.0,
-                 lo: float = 0.25, hi: float = 2.0) -> None:
+                 lo: float = 0.25, hi: float = 2.0, amp_plus: bool = False) -> None:
         self.target, self.tau_s, self.lo, self.hi = target, tau_s, lo, hi
+        self.top = max(hi, AMP_PLUS_HI) if amp_plus else hi
         self.mean_sq: float | None = None
         self.gain = 1.0
+        self.extra = 1.0              # the gain over `hi` (Amp+), for the Evener
+
+    @property
+    def lift_db(self) -> float:
+        """The whole lift now, dB (negative: turned down)."""
+        return 20 * math.log10(max(self.gain, 1e-6))
 
     def process(self, block: np.ndarray) -> np.ndarray:
         n = len(block)
@@ -516,10 +529,11 @@ class Leveller:
                 self.mean_sq = ms + (self.mean_sq - ms) * keep
         if self.mean_sq is not None:
             self.gain += (self._want() - self.gain) * min(1.0, n / (2.0 * pcm.SAMPLE_RATE))
-        return pcm.apply_gain(block, self.gain)
+        self.extra = max(1.0, self.gain / self.hi)
+        return pcm.apply_gain(block, min(self.gain, self.hi))
 
     def _want(self) -> float:
-        return float(np.clip(self.target / math.sqrt(self.mean_sq), self.lo, self.hi))
+        return float(np.clip(self.target / math.sqrt(self.mean_sq), self.lo, self.top))
 
 
 # --- one station playing -------------------------------------------------------------------

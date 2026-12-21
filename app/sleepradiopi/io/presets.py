@@ -97,13 +97,28 @@ def _text(value, name: str, required: bool = False) -> str | None:
 
 
 SOUND_KINDS = {"show", "radio", "album", "track", "playlist", "programme", "podcast", "book"}   # what can carry a sound
+LOUD_KINDS = {"radio", "podcast", "book"}     # what can carry "evenness" and "amp_plus" (streams: audio/compressor.py)
+EVENNESS = ("off", "gentle", "strong")
 
 
 def validate(preset) -> dict | None:
     """One button's preset (None = empty) -> a clean copy; ValueError if wrong.
     A preset that plays something may carry "sound": the name of the EQ sound it gets
-    (a ready-made one or one saved on the page); without it the kind of audio decides."""
+    (a ready-made one or one saved on the page); without it the kind of audio decides.
+    A station, podcast or book may carry "evenness" ("off" | "gentle" | "strong"; without it, the radio's setting) and
+    "amp_plus" (true: a quiet stream may be lifted up to +12 dB, with a limiter), for while it plays."""
     out = _validate(preset)
+    if out is not None and out["kind"] in LOUD_KINDS:
+        even = preset.get("evenness")
+        if even is not None:
+            if even not in EVENNESS:
+                raise ValueError("a button's evenness is off, gentle or strong")
+            out["evenness"] = even
+        amp = preset.get("amp_plus")
+        if amp is not None and not isinstance(amp, bool):
+            raise ValueError("a button's amp_plus is true or false")
+        if amp:
+            out["amp_plus"] = True
     if out is not None and out["kind"] in SOUND_KINDS:
         sound = preset.get("sound")
         if sound is not None:
@@ -113,6 +128,18 @@ def validate(preset) -> dict | None:
             if sound:
                 out["sound"] = sound
     return out
+
+
+def loudness(preset: dict) -> dict | None:
+    """A button's own loudness, for Station.tune (None: the radio's setting)."""
+    loud = {k: preset[k] for k in ("evenness", "amp_plus") if preset.get(k)}
+    return loud or None
+
+
+def _loud(preset: dict) -> dict:
+    """{"loudness": ...} for a button that has its own, else nothing (the call is as it always was)."""
+    loud = loudness(preset)
+    return {"loudness": loud} if loud else {}
 
 
 def audio_type_of(preset: dict) -> str:
@@ -1012,7 +1039,7 @@ class Presets:
                 save_setting(self.config_file, "broadcast_artist", None)
                 save_setting(self.config_file, "broadcast_profile", self.station.profile)
         elif preset["kind"] in ("radio", "album", "book"):
-            self.station.tune(preset)
+            self.station.tune(preset, **_loud(preset))
         elif preset["kind"] == "track":           # on its own, no DJ; when it ends the radio pauses
             self.station.play_track(preset["root"], preset["path"], then="pause")
         elif preset["kind"] == "playlist":
@@ -1020,7 +1047,7 @@ class Presets:
         elif preset["kind"] == "programme":
             self.station.scheduler.play(preset["name"])
         elif preset["kind"] == "podcast":
-            self.station.play_episode(preset["show"], start=preset.get("start"))   # on through, in order
+            self.station.play_episode(preset["show"], start=preset.get("start"), **_loud(preset))   # on through, in order
         else:
             raise ValueError("not something to play")
         setter = getattr(self.control, "set_button_sound", None)

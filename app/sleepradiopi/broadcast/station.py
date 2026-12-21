@@ -335,6 +335,8 @@ class Station:
         # station {"kind": "radio", "name", "url"} or one of the library's albums
         # straight through {"kind": "album", "folder", "title", "artist", "track"}.
         self._source: dict | None = None
+        self._loudness: tuple = (None, {})     # (the source a button played, its {"evenness", "amp_plus"}): see tune()
+        self.boost_db: float | None = None    # Amp+: the lift on the stream now (dB), for the page
         self._switch = threading.Event()     # the source changed: whatever plays gives way
         self._radio_heard = False            # a station has made a sound since start-up
         self._in_music = False               # the music show is playing (not a station, album or book)
@@ -646,11 +648,13 @@ class Station:
                     "author": book.author if book else ""}
         raise ValueError(f"unknown kind of source {source.get('kind')!r}")
 
-    def tune(self, source: dict | None) -> None:
+    def tune(self, source: dict | None, loudness: dict | None = None) -> None:
         """Play a source instead of the show -- an internet radio station
         ({"name", "url"}, kind "radio" by default) or an album straight through
         ({"kind": "album", "folder"}) -- or None to go back to the show. Heard at
-        once if the radio is playing. ValueError if it isn't one."""
+        once if the radio is playing. ValueError if it isn't one.
+        loudness (a button's): {"evenness": "off" | "gentle" | "strong", "amp_plus": True}, for this source only
+        (a station, book or podcast: anything played after it has the radio's own setting)."""
         if source is not None and source.get("kind") == "album" and source.get("root") == "ondemand" \
                 and KEPT + str(source.get("folder")) in {KEPT + p for p in self.kept.paths} \
                 and self.kept.get(KEPT + source["folder"]) is not None and not source.get("one") and not source.get("track"):
@@ -658,6 +662,7 @@ class Station:
         source = self._check_source(source) if source is not None else None
         with self._lock:
             self._source = source
+            self._loudness = (source, dict(loudness or {}))
             self.source_error = None
             self._switch.set()
         log.info("streaming: %s", "back to the show" if source is None else
@@ -913,6 +918,21 @@ class Station:
             return {"title": source["name"], "artist": "", "tracks": tracks} if tracks else None
         return self._album_by_folder(source["folder"], source.get("root", "music"), source.get("deep", False))
 
+    def _levellers(self, source: dict) -> tuple:
+        """A stream's Leveller and Evener: with its button's loudness if a button played this source (tune()),
+        else the radio's own setting."""
+        mine, loud = self._loudness
+        loud = loud if mine is source else {}
+        self.boost_db = None
+        return (radio_mod.Leveller(amp_plus=bool(loud.get("amp_plus"))),
+                compressor.Evener(loud.get("evenness"), bool(loud.get("amp_plus"))))
+
+    def _levelled(self, leveller, evener, block: np.ndarray) -> np.ndarray:
+        """A stream's block levelled and evened out (Amp+: the lift shown on the page as boost_db)."""
+        out = evener.process(leveller.process(block), leveller.extra)
+        self.boost_db = round(leveller.lift_db, 1) if evener.amp_plus else None
+        return out
+
     def _run_radio(self, tuned: dict) -> None:
         """Play a station until the source changes, the show ends, or it stays
         silent for RADIO_GIVE_UP_S (then the show plays instead)."""
@@ -922,7 +942,7 @@ class Station:
         self.gap_plan = []
         self.radio_title = None
         self.history.appendleft({"kind": "radio", "text": name, "at": time.time()})
-        leveller, evener = radio_mod.Leveller(), compressor.Evener()
+        leveller, evener = self._levellers(tuned)
         cleaner = denoise.Switch() if _is_receiver(tuned["url"]) else None    # (a receiver: its noise reduction, if that's on)
         last_sound = time.monotonic()
         why = "no sound from the station"
@@ -969,7 +989,7 @@ class Station:
                         identify.listener.feed(block)  # (...and What's this?, while it's listening: audio/identify.py)
                         block = cleaner.process(block)
                     # (a room's speech comes at its own level: it isn't levelled like a stream -- playback/room.py)
-                    self._write(block if getattr(stream, "levelled", False) else evener.process(leveller.process(block)))
+                    self._write(block if getattr(stream, "levelled", False) else self._levelled(leveller, evener, block))
             finally:
                 stream.close()
                 self.radio_stream = None
@@ -2414,7 +2434,7 @@ class Station:
         if pos >= book.total_ms - 500:
             pos = 0                              # finished last time: from the start
         self._book_seek = None
-        leveller, evener = radio_mod.Leveller(), compressor.Evener()
+        leveller, evener = self._levellers(source)
         on_air = self.on_air = OnAir("book", book.title, book.author)
         self.next_track = None
         self.gap_plan = []
@@ -2448,7 +2468,7 @@ class Station:
                         restart = True
                         break
                     self._radio_heard = True     # (music_started: confirms an update)
-                    self._write(evener.process(leveller.process(block)))
+                    self._write(self._levelled(leveller, evener, block))
                     pos += len(block) * 1000 / pcm.SAMPLE_RATE     # (exact: whole ms would drift ~30 s an hour)
                     self.book_now["pos_ms"] = int(pos)
                     if time.monotonic() - saved_at > BOOK_SAVE_S:
@@ -2479,7 +2499,8 @@ class Station:
                 "total_ms": src.get("duration_ms") or 0, "chapter": 1, "chapters": 1,
                 "chapter_title": src.get("show_title", "")}
 
-    def play_episode(self, show: str, guid: str | None = None, start: str | None = None) -> dict:
+    def play_episode(self, show: str, guid: str | None = None, start: str | None = None,
+                     loudness: dict | None = None) -> dict:
         """An episode of a show you follow (guid None: the one a podcast button
         would play -- from `start` on, the first not yet heard; without one, the
         one you're part-way through, else the newest unheard)."""
@@ -2488,7 +2509,7 @@ class Station:
             if ep is None:
                 raise ValueError("no episodes yet: is the radio online?")
             guid = ep["guid"]
-        self.tune({"kind": "episode", "show": show, "guid": guid})
+        self.tune({"kind": "episode", "show": show, "guid": guid}, loudness)
         return self._source
 
     def _episode_seek(self, src: dict, delta_ms, to_ms) -> dict:
@@ -2531,7 +2552,7 @@ class Station:
         mp3 = pod_mod.is_mp3(source)
         nbytes = source.get("bytes") or 0
         self._book_seek = None
-        leveller, evener = radio_mod.Leveller(), compressor.Evener()
+        leveller, evener = self._levellers(source)
         on_air = self.on_air = OnAir("episode", source["title"], source.get("show_title", ""))
         on_air.duration_s = total / 1000
         self.next_track = None
@@ -2591,7 +2612,7 @@ class Station:
                         playing = True
                         last_sound = time.monotonic()
                         self._radio_heard = True
-                        self._write(evener.process(leveller.process(block)))
+                        self._write(self._levelled(leveller, evener, block))
                         pos += len(block) * 1000 / pcm.SAMPLE_RATE
                         if not total and stream.total_bytes:  # no length in the feed: from the size (~128 kbps)
                             total = stream.total_bytes * 8 // 128
@@ -3106,6 +3127,15 @@ class Station:
 
     # --- status ----------------------------------------------------------------------
 
+    def _loudness_status(self) -> dict | None:
+        """What a button set for the source playing now (None: the radio's own setting): its evenness, Amp+ and,
+        while Amp+ is working, the lift (dB) the Leveller has on now."""
+        mine, loud = self._loudness
+        if mine is None or mine is not self._source or not loud:
+            return None
+        return {"evenness": loud.get("evenness"), "amp_plus": bool(loud.get("amp_plus")),
+                "boost_db": self.boost_db if loud.get("amp_plus") else None}
+
     def _source_status(self, on_air: OnAir | None) -> dict | None:
         src = self._source
         if src is None:
@@ -3167,6 +3197,7 @@ class Station:
             "up_next_source": self.next_source_status(),
             "playlist": self.playlist_status(),
             "source": self._source_status(on_air),
+            "loudness": self._loudness_status(),
             "source_error": self.source_error,
             "station_name": self.builder.station,
             "voices_ready": bool(self.tts and self.tts.ready),
