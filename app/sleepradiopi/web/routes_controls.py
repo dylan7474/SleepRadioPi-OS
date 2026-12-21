@@ -421,5 +421,6 @@ def build(ctx):
             return True
         return False
 
-    return {"methods": {"_knob": _knob, "_speaker": _speaker, "_buttons": _buttons, "_button_bank": _button_bank, "_button_key": _button_key},
+    return {"methods": {"_knob": _knob, "_speaker": _speaker, "_buttons": _buttons, "_button_bank": _button_bank, "_button_key": _button_key,
+                        "_dial_state": _dial_state, "_set_dial": _set_dial},
             "get": get, "post": post}

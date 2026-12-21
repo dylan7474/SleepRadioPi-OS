@@ -488,10 +488,10 @@
   .tdial .line { position: absolute; left: 4%; right: 4%; top: 39px; height: 9px; border-top: 1px solid #3a2a1066;
                  background: repeating-linear-gradient(90deg, #3a2a1077 0 1px, transparent 1px 6px) top / 100% 4px no-repeat,
                              repeating-linear-gradient(90deg, #3a2a10aa 0 1px, transparent 1px 30px) top / 100% 8px no-repeat; pointer-events: none; }
-  .tdial .mark { position: absolute; transform: translateX(-50%); font: 600 9px/1.05 var(--display); white-space: nowrap; max-width: 76px;
+  .tdial .mark { position: absolute; transform: translateX(calc(var(--p, 50%) * -1)); font: 600 9px/1.05 var(--display); white-space: nowrap; max-width: 76px;
                  overflow: hidden; text-overflow: ellipsis; cursor: grab; padding: 1px 3px; border-radius: 4px; user-select: none; }
   .tdial .mark.up { top: 23px; } .tdial .mark.down { top: 52px; }
-  .tdial .mark::after { content: ""; position: absolute; left: 50%; width: 1px; background: #3a2a10aa; }
+  .tdial .mark::after { content: ""; position: absolute; left: var(--p, 50%); width: 1px; background: #3a2a10aa; }
   .tdial .mark.up::after { top: 100%; height: 4px; } .tdial .mark.down::after { bottom: 100%; height: 4px; }
   .tdial .mark.on { color: #8a1f12; font-weight: 800; }
   .tdial .mark.sel { background: #fff8; box-shadow: 0 0 0 1px #3a2a1033; }
@@ -1843,6 +1843,9 @@ async function saveDial(body, said) {
   catch (e) { toast("Not changed: " + e.message + "."); }
 }
 const dialX = (i, n) => n <= 1 ? 50 : 7 + i * 86 / (n - 1);          // % along the scale
+// a label hangs off its tick by as much of itself as the tick is along (the ends stay inside), and is as wide as its row's room
+const dialMark1 = (m, i, n) => { const x = dialX(i, n); m.style.left = x + "%"; m.style.setProperty("--p", x + "%");
+  m.style.maxWidth = (n <= 2 ? 120 : Math.max(38, Math.min(110, 2 * 225 / (n - 1) - 6))) + "px"; };
 function dialAt(strip, clientX, n) {                                    // where along the dial a drop lands: an index 0..n
   const r = strip.getBoundingClientRect(), pct = (clientX - r.left) / r.width * 100;
   let at = 0;
@@ -1877,7 +1880,7 @@ function dialBand() {
   DIAL.dial.forEach((p, i) => {
     const nm = p.label || p.name || p.title || "?";
     const m = el("span", { className: "mark " + (i % 2 ? "down" : "up") + (DIAL.sel === i ? " sel" : ""), textContent: nm.replace(/\s*\(.*?\)\s*/g, " ").split(" — ")[0].trim(), title: nm + (p.info ? " · " + p.info : "") });
-    m.style.left = dialX(i, n) + "%"; m.dataset.i = i;
+    dialMark1(m, i, n); m.dataset.i = i;
     m.addEventListener("pointerdown", e => dialMark(e, m, i, strip));
     strip.append(m);
   });
@@ -1903,7 +1906,8 @@ function dialMark(e, m, i, strip) {                    // a station on the dial:
   m.onpointermove = ev => {
     if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
     moved = true; m.classList.add("drag");
-    m.style.left = Math.max(2, Math.min(98, (ev.clientX - r.left) / r.width * 100)) + "%";
+    const x = Math.max(2, Math.min(98, (ev.clientX - r.left) / r.width * 100));
+    m.style.left = x + "%"; m.style.setProperty("--p", x + "%");
     m.style.marginTop = (ev.clientY - y0) + "px";
     m.classList.toggle("gone", off(ev));
   };

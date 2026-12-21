@@ -656,3 +656,42 @@ def test_the_dial_is_shared_only_if_ticked_and_kept_whole():
     assert key is None and read({"dial": [BOOK]}) == {"stations": [BOOK]}
     assert write({}, check({"stations": [BOOK]})) == {"dial": [BOOK]}
     assert backup.CHOICES["dial_tunes"] == {"dial", "all"} and backup._check("dial", [BOOK]) == [BOOK]
+
+
+def test_the_dial_over_http(tmp_path):
+    """GET / POST /api/dial for real (a route not wired to the handler once got past the unit tests)."""
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+    from sleepradiopi.web.server import make_handler
+    st, _, conf, p = _presets(tmp_path, [RP])
+    p.dial = KnobChannels(Speaker(), p, stations=lambda: [], tuner=True, watch=False)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st, None, None, conf, presets=p))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+
+    def call(path, body=None):
+        req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(),
+                                     method="GET" if body is None else "POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    try:
+        code, d = call("/api/dial")
+        assert code == 200 and d["dial"] == [] and d["using"] == "all" and d["tuner"] is True
+        code, d = call("/api/dial", {"dial": [RP, BOOK]})
+        assert code == 200 and [x["label"] for x in d["dial"]] == ["Radio Paradise", "The Hobbit"] and d["using"] == "dial"
+        assert json.loads(conf.read_text())["dial"][1] == BOOK
+        code, d = call("/api/dial", {"dial": [BOOK, RP], "tunes": "all"})
+        assert d["dial"][0]["kind"] == "book" and d["using"] == "all"
+        code, d = call("/api/dial", {"play": 1})
+        assert code == 200 and st.source["url"] == "http://rp/"
+        code, d = call("/api/dial", {"dial": [{"kind": "action", "action": "time"}]})
+        assert code == 400
+        code, d = call("/api/status")
+        assert "dial" in d and d["dial"]["tuning"] is False
+    finally:
+        httpd.shutdown()
