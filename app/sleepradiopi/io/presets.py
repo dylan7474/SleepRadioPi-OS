@@ -707,8 +707,10 @@ class Presets:
         if self.names is None:
             return
         try:
+            every = getattr(self.control, "knob_channels", "off") == "spoken"   # (the knob's channel mode says each button: io/channels.py)
             self.names.want([spoken(p, self.label(p)) for bank in self.banks.values() for button in bank
-                             if isinstance(button, list) for p in button if p["kind"] not in INSTANT]
+                             if (isinstance(button, list) and not self.selector) or every
+                             for p in steps(button) if p["kind"] not in INSTANT]
                             + (self.eq_words() if not self.selector else []))
         except Exception:
             log.exception("button names")

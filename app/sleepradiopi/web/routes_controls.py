@@ -84,6 +84,8 @@ def build(ctx):
         (the sound each kind of audio gets; a sound picked by hand holds until the kind changes),
         {"eq_slots": [name|null x4]} (the sound each button picks in EQ mode: a ready-made
         one or one saved with /api/speaker/sounds),
+        {"knob_channels": "off" | "ticks" | "spoken", "knob_channels_press": "pause" | "choose"}
+        (the knob twisted left-right-left changes channels: io/channels.py),
         {"highpass": Hz} (the low cut; 0 = off); with "save": false the EQ, low cut and mono are heard
         but not saved (trying a sound: the phone app's speaker tuning), {"evenness": "off" | "gentle" | "strong"} (streams' volume evened out:
         audio/compressor.py), {"amp_plus": true | false} (Amp+: everything +6 dB louder, with a limiter) or
@@ -101,6 +103,10 @@ def build(ctx):
                 speaker.step(int(body["step"]))
             if "knob_mode" in body:
                 speaker.set_knob_mode(body["knob_mode"])
+            if "knob_channels" in body or "knob_channels_press" in body:     # the knob's channel twist (io/channels.py)
+                speaker.set_knob_channels(body.get("knob_channels"), body.get("knob_channels_press"))
+                if presets is not None and body.get("knob_channels") == "spoken":
+                    presets.bake()         # have the buttons' names said ahead
             if "evenness" in body:
                 speaker.set_evenness(body["evenness"])                 # ValueError if unknown
             if "amp_plus" in body:

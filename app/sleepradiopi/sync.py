@@ -176,7 +176,7 @@ def _times_out(conf: dict, value) -> dict:
 # radio does for a receiver (reporting, surveys, calibrating), which two radios mustn't both do.
 VOICE_SETTINGS = {"ebook_voice"}     # (a synced setting naming a voice: not taken up live till that voice is here)
 RADIO_OWN = {"speaker_mono", "speaker_eq", "speaker_highpass_hz", "speaker_volume", "speaker_sounds", "eq_slots",
-             "eq_by_type", "eq_auto", "meter_trim_db", "glow_day", "glow_night", "glow_timer", "grille_light", "knob_mode", "knob_step", "knob_long",
+             "eq_by_type", "eq_auto", "meter_trim_db", "glow_day", "glow_night", "glow_timer", "grille_light", "knob_mode", "knob_step", "knob_long", "knob_channels", "knob_channels_press",
              "buttons", "buttons_night", "buttons_bank", "buttons_auto", "power_on", "programme_mode",
              "broadcast_profile", "broadcast_artist", "noise_on", "noise_kind", "noise_mix", "calibrate_itself",
              "survey_itself", "report_heard", "listener_grace_s", "monitor_music", "monitor_rooms", "web_stream",

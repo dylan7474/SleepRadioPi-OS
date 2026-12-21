@@ -396,10 +396,14 @@ class SpeakerControl:
                  leave: Callable[[], None], state_file: Path | None = None,
                  default_volume: int = 30, config_file: Path | None = None,
                  noise: tuple[bool, str, int] = (False, "pink", 50),
-                 knob_mode: str = "auto", knob_step: int = 2) -> None:
+                 knob_mode: str = "auto", knob_step: int = 2, knob_channels: str = "off",
+                 knob_channels_press: str = "pause") -> None:
         self.speaker = speaker
         self.knob_mode = knob_mode if knob_mode in KNOB_MODES else "auto"
         self.knob_step = max(1, int(knob_step))
+        from sleepradiopi.io import channels as _ch
+        self.knob_channels = knob_channels if knob_channels in _ch.MODES else "off"     # io/channels.py
+        self.knob_channels_press = knob_channels_press if knob_channels_press in _ch.PRESS else "pause"
         self._knob_last = (0.0, 0)       # (when, direction) of the last click
         self.eq_slots = list(DEFAULT_SLOTS)   # the four buttons in EQ mode (main sets it from the settings)
         # The sound by what's playing (main sets these from the settings): a sound picked by hand holds
@@ -756,6 +760,22 @@ class SpeakerControl:
         self._save_setting("knob_mode", mode)
         log.info("speaker: knob %s", mode)
 
+    def set_knob_channels(self, mode: str | None = None, press: str | None = None) -> None:
+        """Channel mode (io/channels.py): the knob's left-right-left twist -- off, ticks or
+        spoken -- and what a press does in it (pause or choose)."""
+        from sleepradiopi.io import channels as _ch
+        if mode is not None and mode not in _ch.MODES:
+            raise ValueError(f"knob_channels is one of {', '.join(_ch.MODES)}")
+        if press is not None and press not in _ch.PRESS:
+            raise ValueError(f"knob_channels_press is one of {', '.join(_ch.PRESS)}")
+        if mode is not None and mode != self.knob_channels:
+            self.knob_channels = mode
+            self._save_setting("knob_channels", mode)
+        if press is not None and press != self.knob_channels_press:
+            self.knob_channels_press = press
+            self._save_setting("knob_channels_press", press)
+        log.info("speaker: knob channels %s, press %s", self.knob_channels, self.knob_channels_press)
+
     @property
     def paused(self) -> bool:
         """Has the radio been paused (by a person, or the sleep timer)? While a browser has the radio instead
@@ -886,7 +906,8 @@ class SpeakerControl:
 
     def status(self) -> dict:
         from sleepradiopi.audio import compressor
-        status = {"volume": self.speaker.volume, "playing": not self.paused, "knob_mode": self.knob_mode, "evenness": compressor.MODE,
+        status = {"volume": self.speaker.volume, "playing": not self.paused, "knob_mode": self.knob_mode,
+                  "knob_channels": self.knob_channels, "knob_channels_press": self.knob_channels_press, "evenness": compressor.MODE,
                   "amp_plus": compressor.AMP_PLUS,
                   "mono": self.speaker.mono, "sleep_min": None, "sleep_left_s": None, "slept": self.slept,
                   "noise": {"on": self.speaker.noise is not None, "kind": self.noise_kind,

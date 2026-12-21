@@ -819,7 +819,8 @@ def main() -> None:
             state_file=Path.home() / ".local" / "state" / "sleepradiopi" / "speaker.json",
             default_volume=settings.speaker_volume, config_file=args.config,
             noise=(settings.noise_on, settings.noise_kind, settings.noise_mix),
-            knob_mode=settings.knob_mode, knob_step=settings.knob_step)
+            knob_mode=settings.knob_mode, knob_step=settings.knob_step,
+            knob_channels=settings.knob_channels, knob_channels_press=settings.knob_channels_press)
         try:
             control.eq_slots = validate_slots(settings.eq_slots)      # the buttons in EQ mode
         except ValueError as e:                                       # a hand-edited config: keep the defaults
@@ -850,8 +851,9 @@ def main() -> None:
                                       count=presets_mod.MAX_N if cathedral else presets_mod.N, selector=cathedral,
                                       slots={"knob_long": settings.knob_long, "power_on": settings.power_on})
         presets.keep_auto()
-        if station._has_voice and not cathedral:
-            # A button with steps says the one it landed on: the names are made ahead, in the
+        if station._has_voice:
+            # A button with steps says the one it landed on (and the knob's channel mode, spoken,
+            # each button it moves to; the cathedral's selector, neither unless that): made ahead, in the
             # background (again if the voice, its speed or its volume changes); pips until then.
             from sleepradiopi.io.button_names import Names
             presets.names = Names(station.render_speech, Path.home() / ".cache" / "sleepradiopi" / "buttons",
@@ -893,7 +895,10 @@ def main() -> None:
         # Wi-Fi back on and its own network (_knob_twist)
         said = [-1e9]
         twist = Twist(lambda: _knob_twist(announcer, said), on_step=lambda: presets._clip(tick, "Button"))
-        knob = Knob(control.knob, control.toggle,
+        # The knob twisted left, right, left (not pressed): channel mode, if the settings say so (io/channels.py)
+        from sleepradiopi.io.channels import KnobChannels
+        channels = KnobChannels(control, presets)
+        knob = Knob(channels.turn, channels.press,
                     devices=Path(os.environ.get("SLEEPRADIOPI_INPUT_DIR", "/dev/input")),
                     on_long_press=presets.knob_long, buttons=buttons, chord=chord, raw_keys=raw_keys,
                     on_held_turn=lambda clicks: (twist.turn(clicks), station.seeker.turn(clicks)),
