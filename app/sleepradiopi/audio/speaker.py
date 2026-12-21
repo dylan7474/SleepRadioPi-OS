@@ -32,6 +32,7 @@ from sleepradiopi.config.settings import save_setting
 
 log = logging.getLogger(__name__)
 
+SWITCH_VOLUME = 60                     # the switch's click (the knob to 0 and back): this loud, whatever the volume
 HISS_KIND = "white"   # the tuning dial's hiss between stations (io/channels.py): an old radio's...
 HISS_LEVEL = 0.3       # ...faint: x the noise layer's own level (which sits about as loud as music)
 
@@ -240,6 +241,9 @@ class SpeakerOutput:
             with self._lock:
                 proc = self._proc
                 g = gain(self.volume)
+                fixed = getattr(self.test, "at_volume", None)
+                if fixed is not None:            # (the switch's click: heard at 0 too)
+                    g = gain(fixed)
                 fade = 1.0
                 if self.fade_end is not None:
                     fade = max(0.0, min(1.0, (self.fade_end - time.monotonic()) / SLEEP_FADE_S))
@@ -788,11 +792,18 @@ class SpeakerControl:
             if not self.paused:
                 log.info("speaker: the knob turned to zero: paused")
                 self.pause()
+            self._switch(False)
         elif before == 0 and after > 0:
             self.before_zero = None
             if self.paused:
                 log.info("speaker: the knob turned up from zero: playing")
                 self.play()
+            self._switch(True)
+
+    def _switch(self, on: bool) -> None:
+        """The click of an old radio's volume switch, at SWITCH_VOLUME whatever the knob says."""
+        from sleepradiopi.io.announce import Clip, click
+        self.play_clip(Clip(click(on), "switch", "Switched " + ("on" if on else "off"), at_volume=SWITCH_VOLUME))
 
     def set_knob_mode(self, mode: str) -> None:
         if mode not in KNOB_MODES:

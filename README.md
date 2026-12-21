@@ -214,10 +214,12 @@ Actions, Sleep timer and Radio folders open:
   knob a lot set them off by chance. A 3-second hold does only what's put
   on it (below); empty, it's just a press.
 - **The volume's zero is off**, like an old radio's switch: turn the
-  knob right down and it pauses, turn it up and it plays.
+  knob right down and it pauses, turn it up and it plays, each with the
+  click of a switch.
 - **Tuning, with just the knob** (a radio set to the *Knob only: tuning*
   style: Settings → The radio → This radio). **Press the knob** while it
-  plays and it becomes a tuning dial over all the radio's stations, like
+  plays, or **twist it left, right, left** without pressing (handy when
+  the press is awkward to reach), and it becomes a tuning dial over all the radio's stations, like
   an old radio's: 2 clicks a station, each said by name, a faint hiss
   between them, and the station you stop on tunes by itself. Once it has
   played 5 seconds with the knob left alone, the knob is the volume again

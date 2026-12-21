@@ -3,6 +3,7 @@ radio's stations (io/channels.py); and the volume's zero is off (audio/speaker.p
 from __future__ import annotations
 
 import json
+import random
 from types import SimpleNamespace
 
 import numpy as np
@@ -12,7 +13,7 @@ from sleepradiopi.config import backup
 from sleepradiopi.config.settings import load
 from sleepradiopi.io import channels as ch
 from sleepradiopi.io.announce import beep, pip
-from sleepradiopi.io.channels import KnobChannels, speak_name, spoken_names
+from sleepradiopi.io.channels import KnobChannels, find_gesture, speak_name, spoken_names
 from sleepradiopi.io.knob import Knob
 
 from test_presets import RP, Control, _presets
@@ -112,9 +113,9 @@ def _url(st):
 
 def test_turns_are_the_volume_and_a_press_tunes_only_on_a_tuner_playing(tmp_path):
     st, ctl, p, k, clock = _setup(tmp_path)
-    for c in (-1,) * 4 + (1,) * 4 + (-1,) * 4:                 # (the old twist: just the volume now)
+    for c in (-1, 1, -1, 1):                                   # (a little back and forth: the volume)
         k.turn(c)
-    assert not k.active and ctl.speaker.volume == 32 and ctl.audio == []
+    assert not k.active and ctl.speaker.volume == 40 and ctl.audio == []
     ctl.paused = True
     k.press()                                                  # paused: a press plays
     assert not k.active and ctl.calls == ["toggle"]
@@ -124,6 +125,93 @@ def test_turns_are_the_volume_and_a_press_tunes_only_on_a_tuner_playing(tmp_path
     st, ctl, p, k, clock = _setup(tmp_path / "simple", tuner=False)
     k.press()                                                  # any other style: pause / play
     assert not k.active and ctl.calls == ["toggle"]
+
+
+def _flick(k, clock, legs=(-4, 4, -4), gap=0.08):
+    for leg in legs:
+        for _ in range(abs(leg)):
+            k.turn(1 if leg > 0 else -1)
+            clock.go(gap)
+
+
+def test_the_twist_is_found_only_when_meant():
+    def ev(seq, gap=0.08, t=0.0):
+        out = []
+        for c in seq:
+            out.append((t, c, 40, False)); t += gap
+        return out, t
+    e, t = ev((-1,) * 4 + (1,) * 4 + (-1,) * 4)
+    assert find_gesture(e, t)[2] == 40                         # left 4, right 4, left 4, quickly
+    e, t = ev((-1,) * 3 + (1,) * 4 + (-1,) * 4)
+    assert find_gesture(e, t) is None                          # 3 isn't enough
+    e, t = ev((-1,) * 11 + (1,) * 4 + (-1,) * 4)
+    assert find_gesture(e, t) is None                          # a long turn down first isn't it
+    e, t = ev((-1,) * 4 + (1,) * 4 + (-1,) * 4, gap=0.3)
+    assert find_gesture(e, t) is None                          # too slow altogether
+    e, t = ev((1,) * 4 + (-1,) * 4 + (1,) * 4)
+    assert find_gesture(e, t) is None                          # the other way round
+
+
+def test_ordinary_volume_turning_never_tunes(tmp_path):
+    """3000 random volume turns: never tuning mode (the rate over many more: the next test)."""
+    st, ctl, p, k, clock = _setup(tmp_path)
+    rnd = random.Random(7)
+    for _ in range(3000):
+        n = rnd.choice((1, 1, 1, 2, 2, 3, 5, 8))
+        d = rnd.choice((-1, 1))
+        if rnd.random() < 0.15:
+            d = -d
+        for _ in range(n):
+            k.turn(d)
+            clock.go(rnd.choice((0.05, 0.12, 0.3)))
+        clock.go(rnd.choice((0.3, 0.7, 2.0, 10.0)))
+        assert not k.active
+    assert ctl.audio == [] and _url(st) is None
+
+
+def test_accidental_twists_are_rare():
+    """20000 random volume turns: the twist found by chance at most twice (measured: once)."""
+    rnd, t, ev, hits = random.Random(7), 0.0, [], 0
+    for _ in range(20000):
+        n, d = rnd.choice((1, 1, 1, 2, 2, 3, 5, 8)), rnd.choice((-1, 1))
+        for _ in range(n):
+            ev.append((t, d, 40, False)); t += rnd.choice((0.05, 0.12, 0.3))
+            ev = [e for e in ev if t - e[0] <= ch.GESTURE_WINDOW_S * 2]
+            if find_gesture(ev, t) is not None:
+                hits, ev = hits + 1, []
+        t += rnd.choice((0.3, 0.7, 2.0, 10.0))
+    assert hits <= 2
+
+
+def test_the_twist_tunes_too_puts_the_volume_back_and_its_flick_isnt_the_dial(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    p.press(0)
+    _flick(k, clock, legs=(-4, 4, -9))                         # (the last flick runs on)
+    assert k.active and ctl.speaker.volume == 40 and k._on == 1 and k._acc == 0
+
+
+def test_a_twist_that_went_to_zero_is_on_again(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    ctl.speaker.volume = 6
+    real = ctl.knob
+    def knob(c):                                               # (the real control: 0 is off)
+        real(c)
+        if ctl.speaker.volume == 0:
+            ctl.paused = True
+    ctl.knob = knob
+    ctl.play = lambda: setattr(ctl, "paused", False)
+    _flick(k, clock)
+    assert k.active and ctl.speaker.volume == 6 and not ctl.paused
+
+
+def test_no_twist_when_paused_or_not_a_tuner(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    ctl.paused = True
+    _flick(k, clock)
+    assert not k.active
+    st, ctl, p, k, clock = _setup(tmp_path / "b", tuner=False)
+    _flick(k, clock)
+    assert not k.active
 
 
 # --- the dial ----------------------------------------------------------------------------
@@ -500,3 +588,19 @@ def test_a_quick_spin_down_stops_at_one_and_zero_isnt_saved(tmp_path):
     ctl.set_volume(0)                                          # the page's slider to 0: just quiet
     ctl.save_now()
     assert ctl.paused
+
+
+def test_the_switch_clicks_off_and_on_heard_at_zero(tmp_path):
+    from sleepradiopi.audio import speaker as speaker_mod
+    from sleepradiopi.io.announce import click
+    ctl, sp = _control(tmp_path)
+    ctl.knob_mode = "fine"
+    ctl.set_volume(1)
+    ctl.knob(-1)
+    assert sp.volume == 0 and sp.test.label == "Switched off" and sp.test.at_volume == speaker_mod.SWITCH_VOLUME
+    assert speaker_mod.gain(sp.test.at_volume) >= 0.1         # heard (-20 dB), though the knob is at 0
+    sp.test = None
+    ctl.knob(1)
+    assert sp.test.label == "Switched on"
+    off, on = click(False), click(True)
+    assert len(off) < pcm.SAMPLE_RATE // 10 and np.abs(on).max() > 10000 and not np.array_equal(off, on)

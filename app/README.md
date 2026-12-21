@@ -79,12 +79,15 @@ and with no network, and is set up from its web page. See
   off, more starts it again, and so does letting go. Turning while held
   never changes the volume. **The volume's zero is off**, like an old radio's
   volume switch (every radio): turned right down to 0 it pauses, turned up
-  from 0 it plays (the last click before 0 is always a single step, so a
+  from 0 it plays, each with a switch's click (`announce.click`, played at
+  a fixed volume, so it's heard at 0) (the last click before 0 is always a single step, so a
   quick spin can't switch it off by chance; switched on at the plug, it
   comes back at the volume it had before 0, never silent). The page's
   slider to 0 is just quiet. **Tuning mode** (the *Knob only: tuning*
-  style, below; `io/channels.py`): **a press while it plays** makes the
-  knob a tuning dial over **all the radio's stations** (the Radio list,
+  style, below; `io/channels.py`): **a press while it plays** -- or **the
+  knob twisted left, right, left, not pressed** (4 to 10 clicks each way
+  inside 3 seconds; the volume it moved goes back, and on again if it went
+  to 0) -- makes the knob a tuning dial over **all the radio's stations** (the Radio list,
   receivers too, in its order), starting from the one playing, **like an
   old radio**: a rising beep, then **2 clicks a station**, right down the
   list, left back up (paused, a press plays). Turning off
@@ -101,8 +104,8 @@ and with no network, and is set up from its web page. See
   it's on has been heard for 5 seconds with the knob left alone (a soft
   tick; any click starts that wait again, and a station that never sounds
   never ends it -- turn past it), or **at a press**, wherever the dial is
-  (a pip). (It was first entered by a left-right-left twist; the zero
-  freed the press.) Nothing is written to the
+  (a pip). (It was first entered by the twist alone; the zero freed
+  the press.) Nothing is written to the
   card but the names' sound files. **Hold it for 3 seconds** and it does what's
   on *Hold the knob* (below); empty, it's just a press (pause or play,
   when it's let go). None of this is a long hold

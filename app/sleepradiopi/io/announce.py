@@ -141,6 +141,20 @@ def beep(freqs=(880.0, 1320.0), each_s: float = 0.12) -> np.ndarray:
     return np.repeat(x[:, None], pcm.CHANNELS, axis=1)
 
 
+def click(on: bool) -> np.ndarray:
+    """An old radio's volume switch, int16 stereo: a sharp mechanical snap (a few ms of
+    noise dying away fast) on a short low thump -- "on" a touch brighter than "off"."""
+    rng = np.random.default_rng(3 if on else 5)
+    n = int(0.045 * pcm.SAMPLE_RATE)
+    t = np.arange(n) / pcm.SAMPLE_RATE
+    snap = rng.standard_normal(n) * np.exp(-t / (0.0016 if on else 0.0022))
+    snap = np.diff(snap, prepend=0.0)                     # (brighter: a hard plastic tick, not a hiss)
+    thump = np.sin(2 * np.pi * (140 if on else 110) * t) * np.exp(-t / 0.012)
+    x = 0.55 * snap / np.abs(snap).max() + 0.35 * thump
+    x = (x / np.abs(x).max() * 14000).astype(np.int16)
+    return np.repeat(x[:, None], pcm.CHANNELS, axis=1)
+
+
 def pip(sec: float = 0.1) -> np.ndarray:
     """One of the pips: a 1 kHz tone, int16 stereo."""
     t = np.arange(int(pcm.SAMPLE_RATE * sec)) / pcm.SAMPLE_RATE
@@ -160,9 +174,10 @@ class Clip:
 
     __test__ = False
 
-    def __init__(self, audio: np.ndarray, kind: str, label: str) -> None:
+    def __init__(self, audio: np.ndarray, kind: str, label: str, at_volume: int | None = None) -> None:
+        """at_volume: played at this volume whatever the knob's at (the switch's click, heard at 0)."""
         self.audio = audio
-        self.kind, self.label = kind, label
+        self.kind, self.label, self.at_volume = kind, label, at_volume
         self.total = len(audio)
         self.duration_s = round(self.total / pcm.SAMPLE_RATE, 1)
         self.pos = 0

@@ -1,7 +1,10 @@
 """Tuning mode: the volume knob as a radio's tuning dial over all its stations.
 
 On a knob-only radio set up for it (the "Knob only: tuning" style, hardware "tuner"):
-a PRESS while it's playing makes the knob a tuning dial over the radio's station list
+a PRESS while it's playing -- or the knob TWISTED left, right, left, not pressed
+(GESTURE_CLICKS or more each way inside GESTURE_WINDOW_S; the volume the twist moved
+is put back, and if it went to 0, off, it's on again: for when the front's press is
+awkward to reach) -- makes the knob a tuning dial over the radio's station list
 (the page's Radio: stations, receivers, the lot, in its order), starting from the
 one that's playing, with a rising beep. (Paused, a press plays, as ever. Off -- the
 volume turned to zero, audio/speaker.py knob() -- turning it up plays.)
@@ -33,11 +36,16 @@ after the last -- too quick, muddled by slow stations; then a dial over the butt
 then all the stations said by name, a press to start one -- which worked but
 confused: the old station played on under the names, and a name heard felt like it
 should play. So: an old radio's dial, with its hiss (v1.9.109), leaving by itself
-once settled (v1.9.110). Until then it was entered by twisting the knob left, right,
-left unpressed (a setting, knob_channels); then the listener had the volume's zero be
-"off", like an old radio's switch, which freed the press for tuning -- no gesture to
-learn or set off by chance -- and the radio's style (Buttons, Selector, Knob only)
-says which the press is.
+once settled (v1.9.110). Until then it was entered only by the twist (a setting,
+knob_channels); then the listener had the volume's zero be "off", like an old radio's
+switch, which freed the press for tuning, and the radio's style (Buttons, Selector,
+Knob only) says which the press is -- the twist kept too, as the front's press isn't
+always easy. The twist's timing was found too tight at first: now a 3 s window and a
+stop allowed, with 4 clicks each way to make up for it (counted, not guessed:
+test_knob_channels.py -- 1 accidental twist in 20000 random volume turns; 15 with 3
+clicks). Why left-right-left: setting the volume often goes a click or two down, up,
+down; a deliberate flick each way doesn't. (The Wi-Fi twist is the other way round
+and pressed.)
 """
 
 from __future__ import annotations
@@ -56,6 +64,12 @@ from sleepradiopi.io import presets as presets_mod
 
 log = logging.getLogger(__name__)
 
+GESTURE = (-1, 1, -1)                 # the other way in: twisted left, right, left (not pressed)
+GESTURE_CLICKS = 4                    # at least this many clicks each way...
+GESTURE_MAX = 10                      # ...and no more (a long turn down isn't the twist's first leg)
+GESTURE_WINDOW_S = 3.0                # the whole twist inside this
+PAUSE_S = 1.0                         # a stop this long between clicks: what went before isn't the twist
+FLICK_GAP_S = 0.25                    # clicks closer than this to the last are the twist's own flick running on
 CLICKS_PER_STATION = 2                # the dial: this many clicks a station (about 10 a turn of the knob)
 BRISK = 1.15                          # the names' pace (x the voice's own; the DJ's is usually slower)
 SHORT_WORDS = 4                       # a name longer than this is cut at its first " - " to be said
@@ -63,6 +77,34 @@ TUNE_AFTER_S = 0.5                    # a station is tuned this long after its n
 SOUND_WAIT_S = 60.0                   # the hiss goes when the station's sound comes -- or after this, whatever
 SETTLED_S = 5.0                       # the station heard this long, and no turn for this long: back to the volume
 SOFT_TICK = 0.3                       # ...with a tick this quiet (x the pips' own)
+
+
+def find_gesture(events: list, now: float):
+    """events: (when, clicks, volume before it, paused before it), oldest first. If they
+    end in the twist, the first of its events (its volume and paused: how it was before
+    the twist); else None."""
+    legs: list[list] = []                # [direction, clicks, its first event]
+    last_when = None
+    for ev in events:
+        when, clicks = ev[0], ev[1]
+        if last_when is not None and when - last_when >= PAUSE_S:
+            legs = []                        # (a stop: a fresh start)
+        last_when = when
+        d = 1 if clicks > 0 else -1
+        if legs and legs[-1][0] == d:
+            legs[-1][1] += abs(clicks)
+        else:
+            legs.append([d, abs(clicks), ev])
+    if len(legs) < len(GESTURE):
+        return None
+    last = legs[-len(GESTURE):]
+    if tuple(leg[0] for leg in last) != GESTURE:
+        return None
+    if not all(GESTURE_CLICKS <= leg[1] <= GESTURE_MAX for leg in last):
+        return None
+    if now - last[0][2][0] > GESTURE_WINDOW_S:
+        return None
+    return last[0][2]
 
 
 def speak_name(name: str) -> str:
@@ -107,6 +149,8 @@ class KnobChannels:
         self._waiting_since = 0.0
         self._sound_since: float | None = None   # what the dial's on, heard since (None: not sounding)
         self._last_click = 0.0
+        self._events: list = []          # recent volume turns, for the twist: (when, clicks, volume, paused) before each
+        self._flick = False              # the twist's last flick may still be running on
 
     def _busy(self) -> bool:
         """The service menu or EQ mode has the knob and buttons: leave them be."""
@@ -133,16 +177,44 @@ class KnobChannels:
     def turn(self, clicks: int) -> None:
         if not clicks:
             return
+        now = self.clock()
         act = None
         with self._lock:
             if self.active:
-                self._last_click = self.clock()
+                if self._flick and now - self._last_click < FLICK_GAP_S:
+                    self._last_click = now           # (still the twist's flick: not the dial)
+                    return
+                self._flick = False
+                self._last_click = now
                 act = self._dial(clicks)
+            elif not self.tuner or self._busy():
+                self._events.clear()
+            else:
+                self._events.append((now, clicks, self.control.speaker.volume, bool(self.control.paused)))
+                self._events = [e for e in self._events if now - e[0] <= GESTURE_WINDOW_S * 2]
             active = self.active
         if act is not None:
             act()
-        elif not active:
-            self.control.knob(clicks)
+            return
+        if active:
+            return
+        self.control.knob(clicks)
+        if self.tuner and not self._busy():
+            with self._lock:
+                start = find_gesture(self._events, now)
+                if start is not None:
+                    self._events.clear()
+            if start is not None and not start[3]:   # (paused before it -- off, or the sleep timer: just turns)
+                self._twisted_in(start[2], now)
+
+    def _twisted_in(self, volume_before: int, now: float) -> None:
+        """The twist: the volume it moved put back (and, had it gone to 0 -- off -- on again), then tuning."""
+        self.control.set_volume(volume_before)
+        if self.control.paused:
+            self.control.play()
+        self._enter(now)
+        with self._lock:
+            self._flick = self.active
 
     def press(self) -> None:
         """The knob pressed (a short press): tuning, back to the volume; a tuner playing,
