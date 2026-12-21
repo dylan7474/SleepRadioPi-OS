@@ -21,6 +21,10 @@ information in anything committed (`local/` is git-ignored for those).
   `/api/status` for the version). Do not build a separate image per radio.
   A radio paused when the update is installed comes back paused and silent
   (since 1.9.80); one that was playing comes back playing. Check, don't assume.
+  A radio at volume 0 comes back at its default volume (a saved 0 reloads as the
+  volume before zero): set it back to 0 afterwards.
+- Sound timing on a radio: measure the card (`/proc/asound/card*/pcm*p/sub*/status`
+  "delay"), don't trust estimates from write times.
 
 ## Rules
 

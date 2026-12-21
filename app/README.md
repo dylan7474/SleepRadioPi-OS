@@ -273,6 +273,11 @@ a stacking header between the Pi and the amp.
   so its start and the hand-over are hidden too. `amp_keep_awake` alone (no
   SD wire) also stops the pause/resume clicks, but leaves the amp on. Both
   are this radio's own settings, never saved to a settings file.
+  Kept awake and paused, only `PAUSED_LEAD_S` (0.15 s) of silence is queued, so
+  the knob's switch click comes out soon; a click while paused turns the amp
+  on, and it's muted again only once the card has really played the click
+  (timed from the card's own queue, `/proc/asound/.../status` "delay", plus
+  the pipe: the estimate from write times ran a quarter-second short).
 
 ### config.txt
 

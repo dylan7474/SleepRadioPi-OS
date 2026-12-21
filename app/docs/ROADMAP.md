@@ -77,6 +77,12 @@ the image README's [Roadmap](../../README.md#roadmap) (keep the two in step).
   under the knob, a hold keeps going; the knob stays as the indicator, click / scroll as before)
 - **Aircraft in 3D** (DONE 2026-11-17, 1.9.92: a Flat / 3D switch above the Aircraft scope; the 3D view stands each
   aircraft on a stalk over the map with its recent path; the Aircraft window now updates itself while it's open)
+- **Radio styles, the knob as an on/off switch, and the Dial** (DONE 2026-12-21, 1.9.109-1.9.112: Settings → This
+  radio → Style (Buttons, Selector, Knob only: simple, Knob only: tuning); the knob turned to 0 is off with an old
+  radio's switch click, up from 0 plays; on a tuning radio a press or a left-right-left twist tunes, a click a station,
+  with a hiss between and leaving by itself 5 s after the station sounds; the Dial is its own day and night list of
+  anything that plays, each with its own sound, a lens on the radio and a big zoomable dial on the page. 1.9.112: the
+  amp muted again after a click while off (it buzzed), and the clicks timed by the sound card's real queue.)
 - **Which aircraft was that alert?** (DONE 2026-11-18, 1.9.102: in 3D an alerted aircraft has a ▲ banner from the start and its
   details say what the alert is; an alert that has ended stays in the Aircraft window for 10 minutes as EARLIER, with the callsign)
 - **DJ lines: fully managed** (DONE 2026-11-18, 1.9.100: edit, remove, switch off and restore every
