@@ -48,6 +48,9 @@ SHOW_STALL_S = 0.25          # the show hasn't written for this long (a book see
 LOW_WATER_S = 0.3            # kept awake: silence goes in only when the card holds less than this (a real stall);
                              # (0.15 under-ran -- a click on a MAX98357A -- now and then on a busy Zero 2 W, 2026-12-21)
                              # a stream's ordinary bursts leave it far fuller (its buffer is ALSA_BUFFER_US)
+PAUSED_LEAD_S = 0.25         # kept awake and paused: only this much silence queued ahead, so a click
+                             # (the knob's switch) is heard this soon after, not behind the whole buffer
+CLICK_EARLY_S = 0.02         # the amp on this much before a paused clip reaches the speaker
 STUCK_S = 120.0              # the card won't open for this long: on_stuck() (the radio restarts)
 DB_PER_STEP = 0.5            # volume 100 = full scale, 0 = silent
 F_SETPIPE_SZ = 1031          # fcntl.F_SETPIPE_SZ (Linux), missing from older Pythons
@@ -79,6 +82,7 @@ class SpeakerOutput:
                  eq: Equalizer | None = None, amp=None, keep_awake: bool = False) -> None:
         self.keep_awake = keep_awake     # the card stays open once opened, silence while nothing plays (setting amp_keep_awake)
         self._amp_on = True              # (kept awake: whether the amp pin is up, so it's written only on a change)
+        self._clip_heard_at = 0.0        # when the last clip's end reaches the speaker (the amp off after it)
         self._fed_until = 0.0            # time.monotonic() when what's been written to the card runs out
         self.amp = amp                   # an ampmute.AmpMute: the amp's MUTE pin, low while the card is closed
         self.command = command or [
@@ -178,7 +182,15 @@ class SpeakerOutput:
             sounding = self._show_on or layer or clip
             if sounding != self._amp_on:
                 self._amp_on = sounding
-                (self.amp.unmute_now if sounding else self.amp.mute)()
+                now = time.monotonic()
+                if sounding and clip and not self._show_on and not layer:
+                    # a click while paused: on as it reaches the speaker, not over the show's last
+                    # moments still in the card (muted at the pause)
+                    self.amp.at(True, self._fed_until - CLICK_EARLY_S)
+                elif not sounding and self._clip_heard_at > now:
+                    self.amp.at(False, self._clip_heard_at)      # (the clip written, but not yet heard)
+                else:
+                    (self.amp.unmute_now if sounding else self.amp.mute)()
         if (clip or awake or (layer and not self._show_on)) \
                 and (self._pump is None or not self._pump.is_alive()):   # (kept awake: it also fills a show's gaps)
             self._pump = threading.Thread(target=self._pump_run, name="noise", daemon=True)
@@ -195,6 +207,11 @@ class SpeakerOutput:
                     return
                 stalled = not self._show_on or time.monotonic() - self._show_at > SHOW_STALL_S
                 dry = self._fed_until - time.monotonic() < LOW_WATER_S
+                shallow = not self._show_on and not clip and self.noise is None and self.hiss is None \
+                    and self._fed_until - time.monotonic() > PAUSED_LEAD_S
+            if shallow:                      # (paused, kept awake: a little silence queued, not the whole
+                time.sleep(0.02)             # buffer, so a click comes out soon after it's asked for)
+                continue
             if not stalled:                  # the show is writing: it plays the clip
                 time.sleep(0.05)
                 continue
@@ -270,6 +287,7 @@ class SpeakerOutput:
                     with self._lock:
                         if self.test is test:
                             self.test = None
+                            self._clip_heard_at = max(self._fed_until, time.monotonic()) + n / pcm.SAMPLE_RATE + 0.05
                             if self.keep_awake:
                                 self._sync()     # (a clip over while paused: the amp muted again -- idle, it buzzes)
                     if self.eq is not None:

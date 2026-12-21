@@ -42,6 +42,7 @@ class AmpMute:
         self._want_sound = True          # the last thing asked for
         self._gen = 0                    # each mute/unmute asked for; a waiting unmute that's been overtaken gives up
         self._failed = False
+        self._timed: dict[int, float] = {}   # at(): gen -> when, still to happen
 
     @property
     def available(self) -> bool:
@@ -66,6 +67,7 @@ class AmpMute:
         with self._lock:
             self._want_sound = False
             self._gen += 1
+            self._timed.clear()
             self._write("0")
 
     def unmute_soon(self) -> None:
@@ -74,6 +76,7 @@ class AmpMute:
         with self._lock:
             self._want_sound = True
             self._gen += 1
+            self._timed.clear()
             gen = self._gen
         threading.Thread(target=self._unmute_when_running, args=(gen,), name="amp-unmute", daemon=True).start()
 
@@ -98,8 +101,28 @@ class AmpMute:
             if gen == self._gen and self._want_sound:     # (not closed or asked again meanwhile)
                 self._write("1")
 
+    def at(self, sound: bool, when: float) -> None:
+        """Mute (sound False) or unmute at time.monotonic() `when` -- when the audio already queued
+        ahead of it reaches the speaker -- unless something else is asked for meanwhile."""
+        with self._lock:
+            self._want_sound = sound
+            self._gen += 1
+            gen = self._gen
+            # (a timed one cancels only those due after it: "on as the click starts" then "off once it's
+            # heard" -- both asked for before the click is heard -- must both happen, in turn)
+            self._timed = {g: t for g, t in self._timed.items() if t < when}
+            self._timed[gen] = when
+
+        def later() -> None:
+            time.sleep(max(0.0, when - time.monotonic()))
+            with self._lock:
+                if self._timed.pop(gen, None) is not None:
+                    self._write("1" if sound else "0")
+        threading.Thread(target=later, name="amp-at", daemon=True).start()
+
     def unmute_now(self) -> None:
         with self._lock:
             self._want_sound = True
             self._gen += 1
+            self._timed.clear()
             self._write("1")

@@ -80,3 +80,24 @@ def test_a_pause_while_waiting_for_the_card_keeps_it_off(tmp_path):
     status.write_text("state: RUNNING\n")
     time.sleep(0.2)
     assert pin.read_text() == "0"
+
+
+def test_timed_on_then_off_both_happen_in_turn(tmp_path):
+    """A click while paused: 'on as it starts' and 'off once it's heard' are both asked for before
+    it's heard; the second mustn't cancel the first (the click went unheard)."""
+    import time
+    from sleepradiopi.audio.ampmute import AmpMute
+    pin = tmp_path / "value"
+    pin.write_text("0")
+    amp = AmpMute(pin, status=None)
+    t = time.monotonic()
+    amp.at(True, t + 0.1)
+    amp.at(False, t + 0.3)
+    time.sleep(0.2)
+    assert pin.read_text() == "1"
+    time.sleep(0.2)
+    assert pin.read_text() == "0"
+    amp.at(True, time.monotonic() + 0.1)
+    amp.mute()                                   # (asked for at once: the timed one is off)
+    time.sleep(0.2)
+    assert pin.read_text() == "0"

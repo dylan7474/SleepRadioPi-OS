@@ -162,12 +162,31 @@ def test_a_clip_played_while_paused_leaves_the_amp_muted_after(tmp_path):
         sp.set_enabled(False)                     # paused: muted
         assert pin.read_text() == "0"
         sp.play_test(Clip(click(False), "switch", "Switched off", at_volume=75))
-        assert pin.read_text() == "1"             # the click is heard...
-        end = time.monotonic() + 3
-        while sp.test is not None and time.monotonic() < end:
-            time.sleep(0.02)
-        time.sleep(0.05)
+        seen, end = [], time.monotonic() + 3
+        while time.monotonic() < end and (sp.test is not None or time.monotonic() < sp._clip_heard_at + 0.1):
+            seen.append(pin.read_text())
+            time.sleep(0.005)
+        assert "1" in seen                        # the click is heard...
+        assert seen[-1] == "1" or sp.test is None # (not muted before it has played out)
+        time.sleep(0.1)
         assert sp.test is None and pin.read_text() == "0"    # ...and then the amp is off again
+    finally:
+        sp.keep_awake = False
+        sp.stop()
+        with sp._lock:
+            sp._close()
+
+
+def test_paused_and_kept_awake_only_a_little_silence_is_queued_so_a_click_comes_soon(tmp_path):
+    """The click of the knob's switch came behind half a second of queued silence; paused, the pump
+    keeps only PAUSED_LEAD_S ahead."""
+    from sleepradiopi.audio.speaker import PAUSED_LEAD_S
+    sp, _ = _speaker(tmp_path, keep_awake=True)
+    try:
+        _play_then_pause(sp)
+        time.sleep(0.6)
+        ahead = sp._fed_until - time.monotonic()
+        assert 0 < ahead <= PAUSED_LEAD_S + 0.06
     finally:
         sp.keep_awake = False
         sp.stop()

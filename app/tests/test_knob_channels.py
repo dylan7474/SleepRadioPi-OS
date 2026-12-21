@@ -594,14 +594,15 @@ def test_the_switch_clicks_off_and_on_heard_at_zero(tmp_path):
     from sleepradiopi.audio import speaker as speaker_mod
     from sleepradiopi.io.announce import click
     ctl, sp = _control(tmp_path)
+    clips, play_clip = [], ctl.play_clip
+    ctl.play_clip = lambda c: (clips.append(c), play_clip(c))   # (recorded: a click is over in 60 ms)
     ctl.knob_mode = "fine"
     ctl.set_volume(1)
     ctl.knob(-1)
-    assert sp.volume == 0 and sp.test.label == "Switched off" and sp.test.at_volume == speaker_mod.SWITCH_VOLUME
-    assert speaker_mod.gain(sp.test.at_volume) >= 0.1         # heard (-20 dB), though the knob is at 0
-    sp.test = None
+    assert sp.volume == 0 and clips[-1].label == "Switched off" and clips[-1].at_volume == speaker_mod.SWITCH_VOLUME
+    assert speaker_mod.gain(clips[-1].at_volume) >= 0.1       # heard (-20 dB), though the knob is at 0
     ctl.knob(1)
-    assert sp.test.label == "Switched on"
+    assert clips[-1].label == "Switched on"
     off, on = click(False), click(True)
     assert len(off) < pcm.SAMPLE_RATE // 10 and np.abs(on).max() > 10000 and not np.array_equal(off, on)
 
