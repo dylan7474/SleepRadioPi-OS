@@ -77,18 +77,20 @@ and with no network, and is set up from its web page. See
   and once its network is up (about 10 seconds) it says how to join.
   Turning on past a way's 5 clicks is fine; one stray click back is let
   off, more starts it again, and so does letting go. Turning while held
-  never changes the volume. **Channel mode** (off unless set: Settings →
-  Speakers → Channels; `io/channels.py`): **twist it left, right, left,
-  not pressed** (3 to 10 clicks each way, all inside 2 seconds, so turning
-  the volume never does it) and the knob changes channels instead: the
-  volume the twist moved goes back, a rising beep, then each click moves to
-  the next preset button holding something (empty ones skipped, round and
-  round), said in pips (*Ticks*: three for button three) or by name
-  (*Spoken*, made ahead; pips till it's ready). Left on one for 2 seconds
-  it plays (the step it was last on), a pip, and the knob is the volume
-  again; twisted in and not turned, a falling beep after 3 seconds and
-  nothing changed. A press pauses as always, or (*Choose*) plays the one
-  it's on at once. Nothing is written to the card. **Hold it for 3 seconds** and it does what's
+  never changes the volume. **Tuning mode** (off unless set: Settings →
+  Speakers → Tuning; `io/channels.py`): **twist it left, right, left, not
+  pressed** (4 to 10 clicks each way, inside 3 seconds; a stop of up to a
+  second is fine -- turning the volume all but never does it) and the knob
+  is a tuning dial instead: the volume the twist moved goes back, a rising
+  beep, then **5 clicks a channel**, right up the preset buttons, left down
+  -- just the ones holding something to listen to (stations, music,
+  podcasts, books; not the actions). It stops at the ends with a low beep.
+  Each channel is said as its number (*Numbers*: "Three") or its name
+  (*Names*), made ahead in the radio's voice (pips, three for button three,
+  until they're ready), and tuned once the dial's stayed on it a second
+  (so spinning past doesn't start every stream; turning on drops a slow or
+  broken one at once). **A press is the only way out**: a pip, and the knob
+  is the volume again. Nothing is written to the card. **Hold it for 3 seconds** and it does what's
   on *Hold the knob* (below); empty, it's just a press (pause or play,
   when it's let go). None of this is a long hold
   (the address was 3 s, the Wi-Fi 15 s): a listener who presses and holds
@@ -348,8 +350,7 @@ Most of these are set from the web page; the rest are in the config file.
 | `speaker_highpass_hz` | `0` | Low cut for the speaker (~140 with the case's bass port); 0 = off. |
 | `stream_evenness` | `"off"` | Even out the volume of stations, podcasts, audiobooks and receivers: `off`, `gentle` or `strong` (`audio/compressor.py`: after `radio.Leveller`, a two-sided compressor around -21 dBFS, ratio 2 or 4, at most +9 or +15 dB of lift fading out towards a floor of -50 or -55 dBFS, attack 20/10 ms, release 1.5/1 s, gain every 256 samples ramped, a -1 dBFS limiter from each step's first sample; read every block, so a change is heard at once; ~6% of a core on a Zero 2 W). Not the music library (levelled per song), the DJ or rooms. |
 | `knob_step` | `2` | Volume steps per click (1 dB) in the knob's Normal mode. |
-| `knob_channels` | `"off"` | The knob twisted left-right-left (not pressed) changes channels (the preset buttons): `off`, `ticks` (said in pips) or `spoken` (by name). Settings → Speakers → Channels. `io/channels.py`. |
-| `knob_channels_press` | `"pause"` | A press in channel mode: `pause` (pause/play, as ever) or `choose` (play the one it's on now). |
+| `knob_channels` | `"off"` | The knob twisted left-right-left (not pressed) is a tuning dial over the preset buttons till it's pressed (5 clicks a channel): `off`, `numbers` ("Three"; `ticks`, its first name, is read as it) or `spoken` (by name). Settings → Speakers → Tuning. `io/channels.py`. |
 | `knob_mode` | `"auto"` | The volume knob: `auto` (a slow turn a step a click, a quick spin 2, 3 or 5 a click), `fine` (1), `normal` (`knob_step`) or `coarse` (5). Settings → Speakers → Knob. |
 | `programmes` | `[]` | Running orders the radio plays by itself (see *Programmes*) |
 | `playlists` | `[]` | `[{"name": "Sunday", "tracks": [["music" \| "ondemand", "path/in/it.mp3"], ...]}]` (see *Playlists*) |
@@ -2367,7 +2368,7 @@ everything but the page itself and the login needs the session cookie
 | `GET /api/health` | The "something's wrong" light (`health.py`): `{"level": "ok" \| "warn" \| "bad", "issues": [{"key", "level", "short", "says"}]}` |
 | `GET /api/status` | What's on air, next, history, the library, the voice, the speaker (volume, playing, mono, EQ, low cut, sleep timer, test sound), artist/list playing |
 | `GET /api/spectrum` | The frequency display: `{"hz": [31.5 … 16000], "db": [...], "live": bool, "power_dips": n | null}`, the 28 third-octave bands of what the speaker is fed (after the EQ and low cut, before the volume, mono) in dB against a full-scale sine. The radio only keeps the samples for 5 s after each ask (audio/spectrum.py). |
-| `POST /api/speaker` | Any of `{"volume": 0-100}`, `{"step": n}`, `{"knob_mode": "auto" \| "fine" \| "normal" \| "coarse"}`, `{"knob_channels": "off" \| "ticks" \| "spoken", "knob_channels_press": "pause" \| "choose"}` (the knob's channel twist), `{"pause": true \| false \| "toggle"}`, `{"sleep": minutes}` (0 = off), `{"mono": bool}`, `{"noise": true \| false \| "toggle", "noise_kind": "pink", "noise_mix": 0-100}`, `{"eq": {"bass": dB, ...}}`, `{"eq_slots": [name \| null, x4]}` (the sound each button picks in EQ mode), `{"eq_auto": bool, "eq_by_type": {"music" \| "radio" \| "audiobook" \| "ebook" \| "podcast": name \| null}}` (the sound each kind of audio gets), `{"highpass": Hz}`, `{"evenness": "off" \| "gentle" \| "strong"}`, `{"test": "bass" \| "sweep" \| "pink" \| "left" \| "right" \| "sides" \| "phase" \| "tune" \| "stop"}` (a radio that was paused is paused again when the test ends or is stopped); `"steady"` is pink noise that goes through the EQ (the phone app's usable bass and treble), and `{"test": "tone", "hz": 20-20000, "db": -90..0}` plays three short beeps (its hearing check). Add `"save": false` to hear an EQ, low cut or mono change without saving it (the phone app's speaker tuning tries sounds this way). |
+| `POST /api/speaker` | Any of `{"volume": 0-100}`, `{"step": n}`, `{"knob_mode": "auto" \| "fine" \| "normal" \| "coarse"}`, `{"knob_channels": "off" \| "numbers" \| "spoken"}` (the knob's tuning twist), `{"pause": true \| false \| "toggle"}`, `{"sleep": minutes}` (0 = off), `{"mono": bool}`, `{"noise": true \| false \| "toggle", "noise_kind": "pink", "noise_mix": 0-100}`, `{"eq": {"bass": dB, ...}}`, `{"eq_slots": [name \| null, x4]}` (the sound each button picks in EQ mode), `{"eq_auto": bool, "eq_by_type": {"music" \| "radio" \| "audiobook" \| "ebook" \| "podcast": name \| null}}` (the sound each kind of audio gets), `{"highpass": Hz}`, `{"evenness": "off" \| "gentle" \| "strong"}`, `{"test": "bass" \| "sweep" \| "pink" \| "left" \| "right" \| "sides" \| "phase" \| "tune" \| "stop"}` (a radio that was paused is paused again when the test ends or is stopped); `"steady"` is pink noise that goes through the EQ (the phone app's usable bass and treble), and `{"test": "tone", "hz": 20-20000, "db": -90..0}` plays three short beeps (its hearing check). Add `"save": false` to hear an EQ, low cut or mono change without saving it (the phone app's speaker tuning tries sounds this way). |
 | `POST /api/stream` | `{"enabled": bool}` — listening in a browser on/off (saved as `web_stream`) |
 | `POST /api/knob` | `{"press": "short" \| "long" \| "service"}` — the knob's switch; `service` opens the service menu (then `/api/buttons/press` answers it; `GET /api/buttons` has its `service` state); `{"press": "turn", "clicks": n}`: pressed and turned |
 | `GET` / `POST /api/identity` | `{"hardware", "station_name"}` — which radio this is and its name; a POST saves and restarts the station |

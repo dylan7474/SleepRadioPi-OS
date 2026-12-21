@@ -220,9 +220,10 @@ def build(ctx):
             station.scheduler.set_quiet(settings["programme_mode"])
         if "knob_mode" in changed and speaker is not None:
             speaker.set_knob_mode(settings["knob_mode"])
-        if changed & {"knob_channels", "knob_channels_press"} and speaker is not None:
-            speaker.set_knob_channels(settings.get("knob_channels") if "knob_channels" in changed else None,
-                                      settings.get("knob_channels_press") if "knob_channels_press" in changed else None)
+        if "knob_channels" in changed and speaker is not None:
+            speaker.set_knob_channels(settings["knob_channels"])
+            if presets is not None:
+                presets.bake()
         if "messages" in changed:
             station.set_messages(settings["messages"])
         if changed & set(presets_mod.SLOTS) and presets is not None:

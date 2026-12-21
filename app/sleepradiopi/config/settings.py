@@ -133,9 +133,8 @@ class Settings:
     knob_step: int = 2                # volume change per click of the knob ("normal")
     programme_mode: bool = False      # silent unless a programme is on (an alarm clock): see broadcast/programmes.py
     knob_mode: str = "auto"           # auto (slow = fine, fast = big steps), fine (1), normal (knob_step), coarse (5)
-    knob_channels: str = "off"        # the knob twisted left-right-left (not pressed): it changes channels (the preset buttons)
-                                      # till it's left on one -- "ticks" (the button's number in pips), "spoken" (its name), "off"
-    knob_channels_press: str = "pause"   # a press in channel mode: "pause" (as ever) or "choose" (play the one it's on now)
+    knob_channels: str = "off"        # the knob twisted left-right-left (not pressed): a tuning dial over the preset buttons
+                                      # till it's pressed (io/channels.py) -- "numbers" ("Three"), "spoken" (its name), "off"
     gpio_pin_mapping: dict = field(default_factory=dict)
     lcd_panel_type: str | None = None
 

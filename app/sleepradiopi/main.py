@@ -820,7 +820,7 @@ def main() -> None:
             default_volume=settings.speaker_volume, config_file=args.config,
             noise=(settings.noise_on, settings.noise_kind, settings.noise_mix),
             knob_mode=settings.knob_mode, knob_step=settings.knob_step,
-            knob_channels=settings.knob_channels, knob_channels_press=settings.knob_channels_press)
+            knob_channels=settings.knob_channels)
         try:
             control.eq_slots = validate_slots(settings.eq_slots)      # the buttons in EQ mode
         except ValueError as e:                                       # a hand-edited config: keep the defaults
@@ -895,7 +895,7 @@ def main() -> None:
         # Wi-Fi back on and its own network (_knob_twist)
         said = [-1e9]
         twist = Twist(lambda: _knob_twist(announcer, said), on_step=lambda: presets._clip(tick, "Button"))
-        # The knob twisted left, right, left (not pressed): channel mode, if the settings say so (io/channels.py)
+        # The knob twisted left, right, left (not pressed): a tuning dial till it's pressed, if the settings say so (io/channels.py)
         from sleepradiopi.io.channels import KnobChannels
         channels = KnobChannels(control, presets)
         knob = Knob(channels.turn, channels.press,
