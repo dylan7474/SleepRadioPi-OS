@@ -526,10 +526,39 @@
   .tdial.big .empty { top: calc(50% + 22px); font-size: 13px; }
   .dialrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 10.5px; color: #6b6558; flex-wrap: wrap; }
   .dialrow .hint { flex-basis: 100%; font-size: 10px; color: #7b7568; line-height: 13px; }
-  .dialsel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; padding: 6px 8px; border-radius: 8px;
-             background: #0000000c; box-shadow: inset 0 1px 2px #0002; font-size: 10.5px; }
-  .dialsel b { flex-basis: 100%; font: 700 11px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dialsel select { font-size: 10.5px; max-width: 120px; }
+  .dialsel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+             background: #fffaf0; color: #2b2a26; box-shadow: inset 0 0 0 1px #0000001a; font-size: 12px; }
+  .dialsel b { flex-basis: 100%; font: 700 13px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dialsel label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: #5d574b; letter-spacing: .02em; }
+  .dialsel select { font: 13px var(--ui, inherit); min-width: 150px; padding: 4px 6px; border-radius: 7px; color-scheme: light;
+                    background: #fff; color: #1f1e1b; border: 1px solid #b9b2a2; }
+  .dialsel select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .dialsel .plink { margin-left: auto; font-size: 12px; color: #8a1f12; text-decoration: underline; }
+  /* the radio's own: a slim scale with a round magnifying lens over the station under the needle */
+  .tlens { position: relative; height: 74px; margin-top: 10px; cursor: pointer; }
+  .tlens .strip { position: absolute; left: 0; right: 0; top: 22px; height: 30px; border-radius: 7px;
+                  background: linear-gradient(180deg, #f7d891, var(--amber) 70%, var(--amber-deep)); box-shadow: inset 0 1px 0 #fff3cf, inset 0 -2px 5px #0003;
+                  overflow: hidden; }
+  .tlens .strip::before { content: ""; position: absolute; left: 6px; right: 6px; top: 9px; height: 6px; border-top: 1px solid #3a2a1055;
+                  background: repeating-linear-gradient(90deg, #3a2a1066 0 1px, transparent 1px 5px) top / 100% 4px no-repeat; }
+  .tlens .side { position: absolute; top: 30px; width: 34%; font: 600 9px var(--display); color: #3a2a10b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tlens .side.l { left: 8px; } .tlens .side.r { right: 8px; text-align: right; }
+  .tlens .glass { position: absolute; left: 50%; top: 0; width: 74px; height: 74px; margin-left: -37px; border-radius: 50%; overflow: hidden;
+                  background: radial-gradient(circle at 50% 50%, #fff6dc, #f9dc96 62%, #e9b558);
+                  box-shadow: 0 0 0 3px #4b4f57, 0 0 0 5px #a8adb5, 0 5px 12px #0006, inset 0 -6px 12px #0003; }
+  .tlens .glass::before { content: ""; position: absolute; left: 4px; right: 4px; top: 40px; height: 10px; border-top: 1px solid #3a2a1088;
+                  background: repeating-linear-gradient(90deg, #3a2a10aa 0 1px, transparent 1px 7px) top / 100% 6px no-repeat; }
+  .tlens .glass::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+                  background: radial-gradient(circle at 32% 24%, #ffffffcc 0 9%, #ffffff33 20%, transparent 42%); }
+  .tlens .gname { position: absolute; left: 6px; right: 6px; top: 12px; height: 27px; display: flex; align-items: flex-end; justify-content: center;
+                  text-align: center; font: 800 10.5px/1.05 var(--display); color: #3a2a10; overflow: hidden; }
+  .tlens .gname.on { color: #8a1f12; }
+  .tlens .gnum { position: absolute; left: 0; right: 0; bottom: 9px; text-align: center; font: 700 8px var(--display); color: #3a2a10a0; letter-spacing: .08em; }
+  .tlens .gneedle { position: absolute; left: 50%; top: 36px; bottom: 4px; width: 2px; margin-left: -1px; background: var(--red); box-shadow: 0 0 5px #ff3b1f99; }
+  .tlens .gneedle.idle { opacity: .35; }
+  .tlens.tuning .glass { box-shadow: 0 0 0 3px #4b4f57, 0 0 0 5px #ff9a4d, 0 0 16px #ffb15a, inset 0 -6px 12px #0003; }
+  .tlens .opn { position: absolute; right: 2px; top: 0; font: 700 9.5px var(--display); color: #6b6558; }
+  .tlens:hover .opn { color: #2b2a26; text-decoration: underline; }
   .rface { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 11px; }
   .grille { height: 64px; border-radius: 50%; background: radial-gradient(circle, #9b9483 1.5px, transparent 1.8px) 0 0 / 7px 7px; opacity: .9; }
   .knob { width: 66px; height: 66px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #5b86d6, var(--knob) 55%, #1d3d7c);
@@ -1851,7 +1880,7 @@ function radioEl() {
   useNow.style.marginLeft = "auto";
   const bankRow = el("div", { className: "bankrow" }, bankKeys, useNow,
     el("span", { className: "bnote", id: "rBankNote", textContent: other ? `Programming the ${shownBank()} buttons · the radio's using ${bStatus.bank}` : `The ${shownBank()} buttons, in use` }));
-  r.append(handle, badge, dial, transport, face, ...(DIAL.tuner ? dialBand() : []), bankRow, pre, modeRow, el("div", { className: "rfoot" }, plink, turn));
+  r.append(handle, badge, dial, transport, face, ...(DIAL.tuner ? [dialLens()] : []), bankRow, pre, modeRow, el("div", { className: "rfoot" }, plink, turn));
   setTimeout(updateRadio);
   r.addEventListener("pointerdown", e => { if (e.target === r || e.target === handle) moveThing(e, r, (x, y) => { radioPos = { x, y }; saveDesk(); }); });
   return r;
@@ -1898,18 +1927,31 @@ async function dialDrop(objs, target, ev) {
   list.splice(at, 0, ...fresh);
   await saveDial({ dial: list }, fresh.length === 1 ? `“${objs[0].title || fresh[0].name || "It"}” is on the dial.` : `${fresh.length} things are on the dial.`);
 }
-function dialBand() {
+function dialLens() {                                 // on the radio: a slim scale, a magnifying lens over the station under the needle
   dialShown();
-  const n = DIAL.dial.length, strip = dialStrip(false);
-  const tunes = seg([["dial", "The dial"], ["all", "All stations"]], DIAL.tunes, v => saveDial({ tunes: v },
-    v === "all" ? "The knob tunes over all the stations again." : n ? "The knob tunes over the dial." : "The knob tunes over the dial once it has stations on it."));
-  const row = el("div", { className: "dialrow" }, el("span", { textContent: "The knob tunes" }), tunes,
-    el("span", { className: "hint", textContent: n ? "Drop more on the dial · drag along to move · drag off to take away · click one to tune to it and set its sound"
-                                                    : "Drag stations, receivers, audiobooks, podcasts, albums or playlists onto the dial" }));
-  const out = [strip, row];
-  if (DIAL.sel != null && DIAL.dial[DIAL.sel] && !DIAL.pop) out.push(dialSel(DIAL.sel));
+  const lens = el("div", { className: "tlens", id: "rLens", title: "The tuning dial: click to open it, big, to set it up" });
+  lens.dataset.drop = "dial";                         // (drop things on it: they go at the end)
+  lens.append(el("div", { className: "strip" }), el("span", { className: "side l" }), el("span", { className: "side r" }),
+    el("div", { className: "glass" }, el("div", { className: "gname" }), el("div", { className: "gneedle" }), el("div", { className: "gnum" })),
+    el("span", { className: "opn", textContent: "⤢ Dial" }));
+  lens.onclick = () => { DIAL.pop = true; saveDialPop(); drawDesk(); };
+  lens.onpointerdown = e => e.stopPropagation();
   setTimeout(updateDial);
-  return out;
+  return lens;
+}
+function updateLens() {
+  const lens = $("rLens");
+  if (!lens) return;
+  const at = dialNeedle(), list = DIAL.dial, n = list.length, nm = p => p ? (p.label || p.name || "").replace(/\s*\(.*?\)\s*/g, " ").split(" — ")[0].trim() : "";
+  const i = at ? at.i : null;
+  lens.classList.toggle("tuning", !!S?.dial?.tuning);
+  const q = c => lens.querySelector(c);
+  q(".gname").textContent = !n ? "Empty: click" : i != null ? nm(list[i]) : DIAL.using === "dial" ? "Off the dial" : "All stations";
+  q(".gname").classList.toggle("on", i != null);
+  q(".gnum").textContent = !n ? "" : i != null ? `${i + 1} / ${n}${dialBank() === "night" ? " ☾" : ""}` : `${n} on it`;
+  q(".gneedle").hidden = i == null; q(".gneedle").classList.toggle("idle", S?.speaker?.playing === false);
+  q(".side.l").textContent = i != null && i > 0 ? "‹ " + nm(list[i - 1]) : "";
+  q(".side.r").textContent = i != null && i < n - 1 ? nm(list[i + 1]) + " ›" : "";
 }
 // the dial popped out: big, over the desktop, its size zoomed (remembered in this browser)
 try { Object.assign(DIAL, JSON.parse(localStorage.getItem("srd.dialpop") || "{}")); } catch {}
@@ -1934,7 +1976,7 @@ function dialPopEl() {
     banks.append(k);
   }
   const inUse = dialBank() === DIAL.in_use;
-  const head = el("div", { className: "dphead" }, el("b", { textContent: `The ${dialBank()} tuning dial · ${DIAL.using !== "dial" ? "the knob tunes over all the stations" : inUse ? "in use: the knob tunes over these" : "not in use now"}` }), banks,
+  const head = el("div", { className: "dphead" }, el("b", { textContent: `The ${dialBank()} tuning dial · ${DIAL.tunes === "all" ? "not in use: the knob tunes over all the stations (Settings → This radio)" : DIAL.using !== "dial" ? "empty: the knob tunes over all the stations" : inUse ? "in use: the knob tunes over these" : "not in use now"}` }), banks,
     btn("−", "Smaller", () => zoom(-120)), el("span", { className: "zl", textContent: Math.round(z * 100) + "%" }), btn("+", "Bigger", () => zoom(120)),
     btn("×", "Close (Esc)", () => { DIAL.pop = false; saveDialPop(); drawDesk(); }));
   head.addEventListener("pointerdown", e => {
@@ -2011,26 +2053,30 @@ function dialSel(i) {                                  // the station picked on 
   const p = DIAL.dial[i], nm = p.label || p.name || "";
   const keep = (key, v) => { const list = DIAL.dial.map((x, j) => j !== i ? x : (({ [key]: _, ...rest }) => v !== "" && v != null ? { ...rest, [key]: v } : rest)(x)); saveDial({ dial: list }); };
   const stop = x => { x.onpointerdown = e => e.stopPropagation(); x.onkeydown = e => e.stopPropagation(); return x; };
-  const snd = stop(el("select", { "aria-label": "Sound for " + nm, title: "The speaker sound this station gets when it plays" },
-    el("option", { value: "", textContent: "Sound: automatic", selected: !p.sound }),
+  const field = (label, sel) => el("label", {}, label, sel);
+  const snd = stop(el("select", { title: "The speaker sound (EQ) this gets when it plays" },
+    el("option", { value: "", textContent: "Automatic (by the kind of audio)", selected: !p.sound }),
     ...Object.keys(EQ_PRESETS).map(n => el("option", { value: n, textContent: n, selected: n === p.sound })),
     ...soundList().map(x => x.name).filter(n => !(n in EQ_PRESETS)).map(n => el("option", { value: n, textContent: n + " (saved)", selected: n === p.sound }))));
   snd.onchange = () => keep("sound", snd.value);
   if (!SOUNDS.loaded) loadFolder(SOUNDS).catch(() => {});
   const loud = ["radio", "podcast", "book"].includes(p.kind);
-  const even = stop(el("select", { "aria-label": "Even out for " + nm, title: "Even out the volume (compression) while this plays" },
-    ...[["", "Even: radio default"], ["off", "Even: off"], ["gentle", "Even: gentle"], ["strong", "Even: strong"]]
+  const radioEven = S?.speaker?.evenness || "off", radioAmp = S?.speaker?.amp_plus ? "on" : "off";
+  const even = stop(el("select", { title: "Even out the volume (compression) while this plays" },
+    ...[["", `Radio's setting (${radioEven})`], ["off", "Off"], ["gentle", "Gentle"], ["strong", "Strong"]]
       .map(([v, t]) => el("option", { value: v, textContent: t, selected: (p.evenness || "") === v }))));
   even.onchange = () => keep("evenness", even.value);
-  const amp = stop(el("select", { "aria-label": "Amp+ for " + nm, title: "Amp+ while this plays: about +6 dB louder, with a limiter" },
-    ...[["", "Amp+: radio default"], ["off", "Amp+ off"], ["on", "Amp+ on"]]
+  const amp = stop(el("select", { title: "Amp+ while this plays: about +6 dB louder, with a limiter" },
+    ...[["", `Radio's setting (${radioAmp})`], ["off", "Off"], ["on", "On"]]
       .map(([v, t]) => el("option", { value: v, textContent: t, selected: (p.amp_plus === true ? "on" : p.amp_plus === false ? "off" : "") === v }))));
   amp.onchange = () => keep("amp_plus", amp.value === "on" ? true : amp.value === "off" ? false : null);
   const takeOff = stop(el("button", { className: "plink", type: "button", textContent: "Take it off the dial" }));
   takeOff.onclick = () => { DIAL.sel = null; saveDial({ dial: DIAL.dial.filter((_, j) => j !== i) }, `“${nm}” is off the dial.`); };
-  return el("div", { className: "dialsel" }, el("b", { textContent: `${i + 1}. ${nm}` }), snd, ...(loud ? [even, amp] : []), takeOff);
+  return el("div", { className: "dialsel" }, el("b", { textContent: `${i + 1}. ${nm}` }),
+    field("Sound", snd), ...(loud ? [field("Even out", even), field("Amp+", amp)] : []), takeOff);
 }
 function updateDial() {                                // the needle and the lit station, live (the real knob turning moves it)
+  updateLens();
   const at = dialNeedle(), n = DIAL.dial.length;
   document.querySelectorAll(".tdial").forEach(strip => {
     const nd = strip.querySelector(".tneedle");
@@ -6571,6 +6617,9 @@ const UI = {
         grp("This radio", srow("Name", name, sbtn("Save", () => ask(`Call the radio “${name.value || id.default_names[id.hardware]}”? It restarts to take the new name up, and its address becomes ${hostFor(name.value, id.default_host)}.local.`, "Rename and restart", () => act(() => api("/api/identity", { hardware: id.hardware, station_name: name.value.trim() }))), "primary")),
           srow("Style", seg(STYLES, id.hardware, v => ask(`Set this radio up as “${STYLE_NAME[v]}”? It restarts.`, "Change and restart", () => act(() => api("/api/identity", { hardware: v, station_name: id.station_name }))))),
           help("What the radio has to work with, and so what its knob's press does. Buttons: preset buttons, a press pauses. Selector: the Phonosphere's 6-way selector. Knob only, simple: a press pauses or plays. Knob only, tuning: a press — or twisting the knob left, right, left without pressing it (4 or so clicks each way) — makes the knob a tuning dial over all the radio's stations, like an old radio's — a click a station, each said by name, a faint hiss between them, and the one you stop on tunes by itself; it's the volume again once the station has played 5 seconds with the knob left alone, or at another press. On every style, the volume turned down to zero is off (paused), and turned up from zero plays, with the click of an old radio's switch."),
+          ...(id.hardware === "tuner" ? [srow("The knob tunes", seg([["dial", "The dial"], ["all", "All stations"]], DIAL.tunes, v => act(() => saveDial({ tunes: v },
+              v === "all" ? "The knob tunes over all the stations." : "The knob tunes over the dial (all the stations while it's empty).")))),
+            help("What the tuning knob goes through: the Dial (the lens under the radio's knob opens it: drop on it what you want, in your order, a day set and a night set) or every station in Radio.")] : []),
           help(`The name is what the DJ says, what the pages are called and the radio's address on your network: this one is ${id.host}.local. A radio with no name of its own is ${id.default_host}.local, so name each one if you have several.`)),
         rep ? grp("Your station",
           srow("Callsign", call, sbtn("Keep", () => act(async () => { const r = await api("/api/rooms/callsign", { callsign: call.value }); toast(r.callsign ? `Your callsign is ${r.callsign}.` : "The callsign is cleared."); }), "primary")),

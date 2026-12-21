@@ -110,11 +110,13 @@ and with no network, and is set up from its web page. See
   albums, playlists, themes) in the order you want to tune them, drag one
   along to move it, drag it off to take it away, click one to tune to it
   and give it its own sound, Even out and Amp+ like a button. The red
-  needle follows the real knob; ⤢ pops it out big, with zoom. Like the
+  needle follows the real knob; it opens big, with zoom. Like the
   buttons it has **a day set and a night set**: the radio's Day / Night
   keys show (and "Use it now" / the timetable switch) both; an empty night
-  dial uses the day's. "The knob tunes: The dial / All stations" (an empty
-  dial: all the stations). (It was first entered by the twist alone; the zero freed
+  dial uses the day's. Settings → This radio → "The knob tunes: The dial / All
+  stations" (an empty dial: all the stations). On the radio itself it's a
+  slim scale with a round magnifying lens over the station under the
+  needle (click it for the big one); the sound settings are in the big one. (It was first entered by the twist alone; the zero freed
   the press.) Nothing is written to the
   card but the names' sound files. **Hold it for 3 seconds** and it does what's
   on *Hold the knob* (below); empty, it's just a press (pause or play,
