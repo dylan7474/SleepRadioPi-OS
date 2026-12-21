@@ -539,9 +539,9 @@
   .tlens .strip { position: absolute; left: 0; right: 0; top: 22px; height: 30px; border-radius: 7px;
                   background: linear-gradient(180deg, #f7d891, var(--amber) 70%, var(--amber-deep)); box-shadow: inset 0 1px 0 #fff3cf, inset 0 -2px 5px #0003;
                   overflow: hidden; }
-  .tlens .strip::before { content: ""; position: absolute; left: 6px; right: 6px; top: 9px; height: 6px; border-top: 1px solid #3a2a1055;
+  .tlens .strip::before { content: ""; position: absolute; left: 6px; right: 6px; top: 19px; height: 6px; border-top: 1px solid #3a2a1055;
                   background: repeating-linear-gradient(90deg, #3a2a1066 0 1px, transparent 1px 5px) top / 100% 4px no-repeat; }
-  .tlens .side { position: absolute; top: 30px; width: 34%; font: 600 9px var(--display); color: #3a2a10b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tlens .side { position: absolute; top: 26px; width: 34%; font: 600 9px var(--display); color: #3a2a10b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tlens .side.l { left: 8px; } .tlens .side.r { right: 8px; text-align: right; }
   .tlens .glass { position: absolute; left: 50%; top: 0; width: 74px; height: 74px; margin-left: -37px; border-radius: 50%; overflow: hidden;
                   background: radial-gradient(circle at 50% 50%, #fff6dc, #f9dc96 62%, #e9b558);
@@ -549,7 +549,7 @@
   .tlens .glass::before { content: ""; position: absolute; left: 4px; right: 4px; top: 40px; height: 10px; border-top: 1px solid #3a2a1088;
                   background: repeating-linear-gradient(90deg, #3a2a10aa 0 1px, transparent 1px 7px) top / 100% 6px no-repeat; }
   .tlens .glass::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-                  background: radial-gradient(circle at 32% 24%, #ffffffcc 0 9%, #ffffff33 20%, transparent 42%); }
+                  background: radial-gradient(circle at 24% 16%, #ffffffaa 0 5%, #ffffff22 14%, transparent 30%); }
   .tlens .gname { position: absolute; left: 6px; right: 6px; top: 12px; height: 27px; display: flex; align-items: flex-end; justify-content: center;
                   text-align: center; font: 800 10.5px/1.05 var(--display); color: #3a2a10; overflow: hidden; }
   .tlens .gname.on { color: #8a1f12; }
@@ -1902,7 +1902,7 @@ const dialX = (i, n) => n <= 1 ? 50 : 7 + i * 86 / (n - 1);          // % along 
 // a label hangs off its tick by as much of itself as the tick is along (the ends stay inside), and is as wide as its row's room
 const dialMark1 = (m, i, n, width = 262) => { const x = dialX(i, n); m.style.left = x + "%"; m.style.setProperty("--p", x + "%");
   const room = width * 0.86;                         // (the scale's length; labels alternate above and below it)
-  m.style.maxWidth = (n <= 2 ? room / 2 : Math.max(38, Math.min(room / 2.5, 2 * room / (n - 1) - 6))) + "px"; };
+  m.style.maxWidth = (n <= 2 ? room / 2 : Math.max(38, Math.min(room / 2.5, 2 * room / (n - 1) - 22))) + "px"; };   // (a gap between neighbours in a row)
 function dialAt(strip, clientX, n) {                                    // where along the dial a drop lands: an index 0..n
   const r = strip.getBoundingClientRect(), pct = (clientX - r.left) / r.width * 100;
   let at = 0;
