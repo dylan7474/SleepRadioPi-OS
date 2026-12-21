@@ -883,8 +883,9 @@ class SpeakerControl:
             # Off at the knob (zero), then something chosen on the page or the phone: it plays at the
             # volume from before zero -- at 0 it "played" silently, and the knob's first clicks up were
             # too quiet to hear (2026-12-21). (A page mute WHILE playing is still a mute.)
-            log.info("speaker: played at zero: the volume back to %d", self.before_zero or self.default_volume)
-            self.set_volume(self.before_zero or self.default_volume)
+            back = self.before_zero or self.settled_volume or self.default_volume   # (after a restart: the saved one)
+            log.info("speaker: played at zero: the volume back to %d", back)
+            self.set_volume(back)
             self.before_zero = None
         e = self.elsewhere
         if e is not None and e.on:   # a browser has the radio: it's there that it plays again
