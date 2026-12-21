@@ -18,13 +18,15 @@ def test_an_underrun_is_summed_up_from_the_moment_before():
     diag.note("read", ms=530)
     diag.note("make", ms=560)
     diag.note("out", ms=90)
+    diag.note("pipe", ms=85)
+    diag.note("io_wait", ms=3)
     s = diag.underrun("underrun!!! (at least 144.198 ms long)", now=t + 0.1)
-    assert s["read_longest_ms"] == 530 and s["make_longest_ms"] == 560 and s["out_longest_ms"] == 90
+    assert s["read_longest_ms"] == 530 and s["make_longest_ms"] == 560 and s["out_longest_ms"] == 90 and s["pipe_longest_ms"] == 85
     assert s["show_biggest_gap_ms"] == 640 and s["queued_lowest_s"] == 0.05 and s["fills"] >= 1
     assert s["page_slowest"][0] == {"what": "GET /api/status", "ms": 410}
     assert diag.underruns()[-1] is s
     line = diag.describe(s)
-    assert "640 ms" in line and "GET /api/status 410 ms" in line and "longest file read 530 ms" in line
+    assert "640 ms" in line and "GET /api/status 410 ms" in line and "longest file read 530 ms" in line and "writing to aplay 85 ms" in line
 
 
 def test_old_notes_are_left_out_and_only_the_last_few_kept():

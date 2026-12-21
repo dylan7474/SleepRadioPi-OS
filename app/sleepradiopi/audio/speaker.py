@@ -307,8 +307,13 @@ class SpeakerOutput:
 
     def _emit(self, show: np.ndarray | None, n: int = 0) -> bool:
         """Mix one slice (the programme, or None for noise only) and play it."""
+        t_ask = time.monotonic()
         with self._io:
+            t_io = time.monotonic()
             with self._lock:
+                if show is not None:             # (the programme's slices: what it waited for, for diag.py)
+                    diag.note("io_wait", ms=(t_io - t_ask) * 1000)
+                    diag.note("lock_wait", ms=(time.monotonic() - t_io) * 1000)
                 proc = self._proc
                 g = gain(self.volume)
                 fixed = getattr(self.test, "at_volume", None)
@@ -377,9 +382,11 @@ class SpeakerOutput:
                 part = np.clip(x * g, -32768, 32767).astype(np.int16)
             try:
                 view = memoryview(part.tobytes())
+                t_pipe = time.monotonic()
                 while view:                          # (unbuffered: a write can take part of it)
                     view = view[proc.stdin.write(view):]
                 now = time.monotonic()
+                diag.note("pipe", ms=(now - t_pipe) * 1000, extra=1.0 if show is not None else 0.0)
                 self._fed_until = max(self._fed_until, now) + len(part) / pcm.SAMPLE_RATE
             except (BrokenPipeError, ValueError, OSError):
                 self._failed()
