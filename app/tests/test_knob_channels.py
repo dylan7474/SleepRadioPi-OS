@@ -30,11 +30,33 @@ class Clock:
     def go(self, s): self.t += s
 
 
+class Timers:
+    """Stands in for threading.Timer: fire() runs the newest one not cancelled."""
+    def __init__(self): self.made = []
+
+    def __call__(self, after_s, fn, args=()):
+        t = SimpleNamespace(after_s=after_s, fn=fn, args=args, cancelled=False, daemon=False)
+        t.start = lambda: None
+        t.cancel = lambda t=t: setattr(t, "cancelled", True)
+        self.made.append(t)
+        return t
+
+    def live(self):
+        return [t for t in self.made if not t.cancelled]
+
+    def fire(self):
+        t = self.live()[-1]
+        t.cancelled = True
+        t.fn(*t.args)
+        return t.after_s
+
+
 class Speaker(Control):
-    """The speaker control: a volume the knob turns, and the setting."""
+    """The speaker control: a volume the knob turns, the hiss, and the setting."""
     def __init__(self, mode="spoken"):
         super().__init__()
-        self.speaker = SimpleNamespace(volume=40)
+        self.speaker = SimpleNamespace(volume=40, hiss=False)
+        self.speaker.set_hiss = lambda on: setattr(self.speaker, "hiss", on)
         self.knob_channels = mode
         self.audio = []
 
@@ -62,7 +84,9 @@ def _setup(tmp_path, mode="spoken", stations=STATIONS, names=None):
     ctl = Speaker(mode)
     p.control = ctl
     clock = Clock()
-    return st, ctl, p, KnobChannels(ctl, p, stations=lambda: [dict(s) for s in stations], names=names, clock=clock), clock
+    k = KnobChannels(ctl, p, stations=lambda: [dict(s) for s in stations], names=names, clock=clock,
+                     timer=Timers(), watch=False)
+    return st, ctl, p, k, clock
 
 
 def _twist(k, clock, legs=(-4, 4, -4), gap=0.08):
@@ -161,39 +185,109 @@ def test_the_twist_puts_the_volume_back_and_the_dial_starts_at_whats_playing(tmp
     p.press(0)                                                 # Radio Paradise on (2nd in the list)
     ctl.speaker.volume = 40
     _twist(k, clock)
-    assert k.active and ctl.speaker.volume == 40 and k._on == 1
+    assert k.active and ctl.speaker.volume == 40 and k._on == 1 and not ctl.speaker.hiss
     clock.go(0.5)
     k.turn(1); clock.go(0.3)
-    assert k._on == 1                                          # one click: not yet
+    assert k._on == 1 and not ctl.speaker.hiss                 # one click: not yet
     k.turn(1)
-    assert k._on == 2 and ctl.speaker.volume == 40             # two: the next station
-    assert _url(st) == "http://rp/"                            # nothing tunes while turning
+    assert k._on == 2 and ctl.speaker.volume == 40             # two: the next station...
+    assert ctl.speaker.hiss                                    # ...and Radio Paradise silenced: the hiss
+    assert _url(st) == "http://rp/"                            # (not tuned while its name's said)
 
 
-def test_a_press_starts_the_station_and_the_dial_stays(tmp_path):
+def test_landing_tunes_it_after_its_name_and_the_hiss_goes_when_it_sounds(tmp_path):
+    made = np.ones((pcm.SAMPLE_RATE // 10, pcm.CHANNELS), np.int16)   # a 0.1 s name
+    st, ctl, p, k, clock = _setup(tmp_path, names=Names({"BritCom 3": made}))
+    p.press(0)
+    _twist(k, clock); clock.go(0.5)
+    _dial(k, clock, 1)
+    timer = k._timer
+    assert abs(timer.after_s - (0.1 + ch.TUNE_AFTER_S)) < 1e-6   # the name, then half a second
+    k._timer_cls.fire()
+    assert _url(st) == "http://bc3/" and k.active and ctl.speaker.hiss    # tuned; hissing till it sounds
+    assert not k.heard() and ctl.speaker.hiss
+    st.radio_playing = True                                    # its sound comes
+    assert k.heard() and not ctl.speaker.hiss
+
+
+def test_spinning_past_stations_only_says_their_names(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    p.press(0)
+    _twist(k, clock); clock.go(0.5)
+    _dial(k, clock, 2)                                         # past BritCom, on to the KiwiSDR
+    assert [t.args for t in k._timer_cls.live()] == [(3,)]     # only the last one waits to be tuned
+    k._timer_cls.fire()
+    assert _url(st) == "http://kiwi/"
+
+
+def test_a_slow_station_is_just_turned_past(tmp_path):
     st, ctl, p, k, clock = _setup(tmp_path)
     p.press(0)
     _twist(k, clock); clock.go(0.5)
     _dial(k, clock, 1)
-    k.press()
-    assert _url(st) == "http://bc3/" and k.active              # started; still the dial
-    _dial(k, clock, 1)                                         # impatient (it's slow): on to the next
-    k.press()
-    assert _url(st) == "http://kiwi/" and k.active
-    k.press()                                                  # pressed on the one playing: out
-    assert not k.active and ctl.clips[-1] == "Knob" and len(_cues(ctl)[-1].audio) == len(pip())
+    k._timer_cls.fire()                                        # BritCom tuned, no sound yet
+    _dial(k, clock, 1)
+    k._timer_cls.fire()
+    assert _url(st) == "http://kiwi/" and ctl.speaker.hiss
+
+
+def test_back_to_what_was_playing_isnt_retuned(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    p.press(0)
+    st.radio_playing = True
+    _twist(k, clock); clock.go(0.5)
+    _dial(k, clock, 1)
+    assert ctl.speaker.hiss
+    _dial(k, clock, -1)                                        # back to Radio Paradise before BritCom tuned
+    calls = list(ctl.calls)
+    k._timer_cls.fire()
+    assert _url(st) == "http://rp/" and ctl.calls == calls and not ctl.speaker.hiss   # heard again at once
+
+
+def test_a_press_leaves_wherever_it_is(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    p.press(0)
+    _twist(k, clock); clock.go(0.5)
+    _dial(k, clock, 1)
+    k.press()                                                  # before it's tuned: tuned, then out
+    assert _url(st) == "http://bc3/" and not k.active and "toggle" not in ctl.calls
+    assert len(_cues(ctl)[-1].audio) == len(pip())
+    assert ctl.speaker.hiss                                    # (till its sound comes)
+    st.radio_playing = True
+    k.heard()
+    assert not ctl.speaker.hiss
     k.turn(1)
     assert ctl.speaker.volume == 42                            # the volume again
     k.press()
     assert ctl.calls[-1] == "toggle"                           # and a press pauses as ever
 
 
-def test_a_press_straight_away_on_whats_playing_leaves(tmp_path):
+def test_a_press_straight_away_leaves_with_nothing_changed(tmp_path):
     st, ctl, p, k, clock = _setup(tmp_path)
     p.press(0)
     _twist(k, clock)
     k.press()
-    assert not k.active and _url(st) == "http://rp/"
+    assert not k.active and _url(st) == "http://rp/" and not ctl.speaker.hiss
+
+
+def test_paused_while_hissing_stops_the_hiss(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    p.press(0)
+    _twist(k, clock); clock.go(0.5)
+    _dial(k, clock, 1)
+    k.press()                                                  # out, BritCom tuning, hissing
+    k.press()                                                  # pause
+    assert ctl.calls[-1] == "toggle" and not ctl.speaker.hiss
+
+
+def test_the_hiss_gives_up_waiting(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    p.press(0)
+    _twist(k, clock); clock.go(0.5)
+    _dial(k, clock, 1)
+    k._timer_cls.fire()
+    clock.go(ch.SOUND_WAIT_S + 1)
+    assert k.heard() and not ctl.speaker.hiss
 
 
 def test_there_is_no_timeout(tmp_path):
@@ -244,6 +338,7 @@ def test_the_twists_own_flick_running_on_is_not_the_dial(tmp_path):
 
 
 def test_names_are_said_at_once_or_a_tick(tmp_path):
+    """(The name's said the moment the dial lands; tuning waits for it.)"""
     made = np.ones((480, pcm.CHANNELS), np.int16)
     names = Names({"BritCom 3": made})
     st, ctl, p, k, clock = _setup(tmp_path, names=names)
@@ -315,3 +410,35 @@ def test_the_setting_is_kept_checked_and_synced(tmp_path):
     assert load(conf).knob_channels == "spoken"
     assert "knob_channels" in sync.RADIO_OWN
     assert backup.CHOICES["knob_channels"] == set(ch.MODES) | set(ch.OLD)
+
+
+def test_the_speakers_hiss_silences_the_programme_and_goes_away(tmp_path):
+    """The real speaker: the hiss on, the programme isn't heard, just a faint hiss
+    (and the pump keeps it going with no show); off, the programme as it was."""
+    import time as _time
+    from sleepradiopi.audio.speaker import SpeakerOutput
+    out = tmp_path / "played.raw"
+    spk = SpeakerOutput(command=["sh", "-c", f"cat >> {out}"])
+    spk.volume = 100
+    spk.start()
+    block = np.full((2048, 2), 10000, dtype=np.int16)
+    spk.write(block)
+    spk.set_hiss(True)
+    for _ in range(20):                                       # ~0.9 s (the hiss fades in over its first ~0.4 s)
+        spk.write(block)
+    spk.set_hiss(False)
+    spk.write(block)
+    spk.stop()
+    _time.sleep(0.2)
+    played = np.frombuffer(out.read_bytes(), dtype=np.int16).reshape(-1, 2)
+    assert (played[:2048] == 10000).all()
+    hiss = played[2048 + 16 * 2048:2048 + 20 * 2048].astype(np.float32)     # (faded in by now)
+    rms = float(np.sqrt((hiss ** 2).mean()))
+    assert 300 < rms < 2000 and abs(hiss.mean()) < 300       # faint noise, not the programme (10000)
+    assert (played[2048 + 20 * 2048:] == 10000).all()         # back as it was
+    paused = SpeakerOutput(command=["sh", "-c", f"cat >> {tmp_path / 'p.raw'}"])
+    paused.set_hiss(True)                                     # no show at all: the pump plays the hiss
+    _time.sleep(0.5)
+    paused.set_hiss(False)
+    _time.sleep(0.2)
+    assert (tmp_path / "p.raw").stat().st_size > 0

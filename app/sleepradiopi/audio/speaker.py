@@ -32,6 +32,9 @@ from sleepradiopi.config.settings import save_setting
 
 log = logging.getLogger(__name__)
 
+HISS_KIND = "white"   # the tuning dial's hiss between stations (io/channels.py): an old radio's...
+HISS_LEVEL = 0.3       # ...faint: x the noise layer's own level (which sits about as loud as music)
+
 KNOB_MODES = ("auto", "fine", "normal", "coarse")
 # auto: the gap since the last click (same way) -> volume steps per click
 KNOB_ACCEL = ((0.05, 5), (0.12, 3), (0.25, 2))
@@ -89,6 +92,8 @@ class SpeakerOutput:
         self.on_test_done: Callable[[], None] | None = None   # (its own thread) a test sound ended by itself
         self.hold = None                 # the service menu's sound: plays (paused or not) instead of everything
         self.noise = None                # the noise layer (a NoiseGen), None = off
+        self.hiss = None                 # the tuning dial's hiss between stations (a NoiseGen): the programme
+                                         # (and the noise layer) silent, this faint instead; None = off (io/channels.py)
         self.noise_mix = 50              # balance: 0 = programme only, 50 = both full, 100 = noise only
         self.enabled = True
         self.unheard = False             # the show runs to nobody (back from an update, paused): keep real time anyway
@@ -158,7 +163,8 @@ class SpeakerOutput:
         (it carries the clip on if the show stalls)."""
         clip = self.hold is not None or self.test is not None
         awake = self.keep_awake and self._opened_once     # (not before the first open: the start-up sound has the card)
-        want = self._show_on or self.noise is not None or clip or awake
+        layer = self.noise is not None or self.hiss is not None
+        want = self._show_on or layer or clip or awake
         if want and self._proc is None:
             self._open()
         elif not want and self._proc is not None:
@@ -167,11 +173,11 @@ class SpeakerOutput:
             # Kept awake with a MUTE/shutdown pin too: the card never stops or starts (starting it is what
             # clicks on a MAX98357A, even shut down), and the amp is off while nothing sounds -- switching
             # its pin with the clock running is silent.
-            sounding = self._show_on or self.noise is not None or clip
+            sounding = self._show_on or layer or clip
             if sounding != self._amp_on:
                 self._amp_on = sounding
                 (self.amp.unmute_now if sounding else self.amp.mute)()
-        if (clip or awake or (self.noise is not None and not self._show_on)) \
+        if (clip or awake or (layer and not self._show_on)) \
                 and (self._pump is None or not self._pump.is_alive()):   # (kept awake: it also fills a show's gaps)
             self._pump = threading.Thread(target=self._pump_run, name="noise", daemon=True)
             self._pump.start()
@@ -180,7 +186,7 @@ class SpeakerOutput:
         while True:
             with self._lock:
                 clip = self.hold is not None or self.test is not None
-                if (self.noise is None and not clip and not self.keep_awake) \
+                if (self.noise is None and self.hiss is None and not clip and not self.keep_awake) \
                         or (self._show_on and not clip and not self.keep_awake) or self._proc is None:
                     if not self._show_on:
                         self._sync()         # (a clip over while paused: the speaker off again)
@@ -237,7 +243,7 @@ class SpeakerOutput:
                 fade = 1.0
                 if self.fade_end is not None:
                     fade = max(0.0, min(1.0, (self.fade_end - time.monotonic()) / SLEEP_FADE_S))
-                test, noise, mix = self.test or self.hold, self.noise, self.noise_mix
+                test, noise, mix, hiss = self.test or self.hold, self.noise, self.noise_mix, self.hiss
                 if show is not None and not self._show_on:
                     return False
                 if show is None and test is None and self._show_on and not (
@@ -265,6 +271,10 @@ class SpeakerOutput:
                     done = self.on_test_done
                     if done is not None:
                         threading.Thread(target=done, name="test-done", daemon=True).start()
+            elif hiss is not None:           # the tuning dial between stations: just the hiss
+                x = hiss.next(n) * np.float32(HISS_LEVEL)
+                if self.mono:
+                    x = np.repeat(x.mean(axis=1, keepdims=True), x.shape[1], axis=1)
             else:
                 prog = min(1.0, 2 * (1 - mix / 100)) if noise is not None else 1.0
                 x = show.astype(np.float32) * (prog * fade) if show is not None \
@@ -337,6 +347,16 @@ class SpeakerOutput:
         """The noise layer on (a NoiseGen) or off (None)."""
         with self._lock:
             self.noise = gen
+            self._sync()
+
+    def set_hiss(self, on: bool) -> None:
+        """The tuning dial's hiss between stations (io/channels.py): on, the programme
+        and the noise layer are silent and a faint hiss plays (a clip still plays over
+        it); off, back as they were. Nothing saved."""
+        with self._lock:
+            if on == (self.hiss is not None):
+                return
+            self.hiss = NoiseGen(HISS_KIND) if on else None
             self._sync()
 
     @property

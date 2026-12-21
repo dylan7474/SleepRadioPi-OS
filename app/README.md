@@ -82,17 +82,21 @@ and with no network, and is set up from its web page. See
   pressed** (4 to 10 clicks each way, inside 3 seconds; a stop of up to a
   second is fine -- turning the volume all but never does it) and the knob
   is a tuning dial over **all the radio's stations** (the Radio list,
-  receivers too, in its order), starting from the one playing: the volume
-  the twist moved goes back, a rising beep, then **2 clicks a station**,
-  right down the list, left back up, each **said by name at once** -- made
-  ahead in the DJ's voice but brisker, and shortened for saying ("BritCom
-  3", not the whole of "BritCom 3 - British Comedy Radio (Pumpkin FM
-  OTRN)"); a tick until they're made, a minute or two after it's switched
-  on. It stops at the ends with a low beep. Nothing tunes while you turn:
-  **a press starts the station it's on** (keep turning if it's slow or
-  broken), and **a press on the one that's playing** is the way out: a
-  pip, and the knob is the volume again. No timeout. Nothing is written
-  to the card but the names' sound files. **Hold it for 3 seconds** and it does what's
+  receivers too, in its order), starting from the one playing, **like an
+  old radio**: the volume the twist moved goes back, a rising beep, then
+  **2 clicks a station**, right down the list, left back up. Turning off
+  a station silences it at once and **a faint hiss** plays until the next
+  one's sound comes (`SpeakerOutput.set_hiss`: the programme and the noise
+  layer muted, nothing saved). Each station is **said by name at once** --
+  made ahead in the DJ's voice but brisker, and shortened for saying
+  ("BritCom 3", not the whole of "BritCom 3 - British Comedy Radio
+  (Pumpkin FM OTRN)"); a tick until they're made, a minute or two after
+  it's switched on -- and **tuned by itself half a second after its
+  name**, unless you've turned on (so spinning past only says names, and
+  a slow or broken station is just turned past). It stops at the ends with
+  a low beep. **A press is the way out**, wherever the dial is: a pip, and
+  the knob is the volume again. No timeout. Nothing is written to the
+  card but the names' sound files. **Hold it for 3 seconds** and it does what's
   on *Hold the knob* (below); empty, it's just a press (pause or play,
   when it's let go). None of this is a long hold
   (the address was 3 s, the Wi-Fi 15 s): a listener who presses and holds
@@ -352,7 +356,7 @@ Most of these are set from the web page; the rest are in the config file.
 | `speaker_highpass_hz` | `0` | Low cut for the speaker (~140 with the case's bass port); 0 = off. |
 | `stream_evenness` | `"off"` | Even out the volume of stations, podcasts, audiobooks and receivers: `off`, `gentle` or `strong` (`audio/compressor.py`: after `radio.Leveller`, a two-sided compressor around -21 dBFS, ratio 2 or 4, at most +9 or +15 dB of lift fading out towards a floor of -50 or -55 dBFS, attack 20/10 ms, release 1.5/1 s, gain every 256 samples ramped, a -1 dBFS limiter from each step's first sample; read every block, so a change is heard at once; ~6% of a core on a Zero 2 W). Not the music library (levelled per song), the DJ or rooms. |
 | `knob_step` | `2` | Volume steps per click (1 dB) in the knob's Normal mode. |
-| `knob_channels` | `"off"` | The knob twisted left-right-left (not pressed) is a tuning dial over the radio's stations, each said by name, 2 clicks a station; a press starts one, a press on the playing one goes back to the volume: `off` or `spoken` (on; `numbers` and `ticks`, its names while it was tried, are read as it). Settings → Speakers → Tuning. `io/channels.py`. |
+| `knob_channels` | `"off"` | The knob twisted left-right-left (not pressed) is a tuning dial over the radio's stations, like an old radio (a hiss between them), each said by name and tuned once you stop on it, 2 clicks a station; a press goes back to the volume: `off` or `spoken` (on; `numbers` and `ticks`, its names while it was tried, are read as it). Settings → Speakers → Tuning. `io/channels.py`. |
 | `knob_mode` | `"auto"` | The volume knob: `auto` (a slow turn a step a click, a quick spin 2, 3 or 5 a click), `fine` (1), `normal` (`knob_step`) or `coarse` (5). Settings → Speakers → Knob. |
 | `programmes` | `[]` | Running orders the radio plays by itself (see *Programmes*) |
 | `playlists` | `[]` | `[{"name": "Sunday", "tracks": [["music" \| "ondemand", "path/in/it.mp3"], ...]}]` (see *Playlists*) |

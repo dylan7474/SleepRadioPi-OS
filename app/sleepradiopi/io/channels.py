@@ -7,27 +7,30 @@ itself turned it), a rising beep says so, and the knob is a tuning dial over the
 radio's station list (the page's Radio: stations, receivers, the lot, in its order),
 starting from the one that's playing.
 
-CLICKS_PER_STATION clicks move one station: right down the list, left back up. The
-dial stops at the ends -- turning past the first or the last gives a low beep. Each
-station reached is said by name at once: made ahead in the DJ's voice but brisker
+Like an old radio: CLICKS_PER_STATION clicks move one station, right down the list,
+left back up; turning off a station silences it at once and a faint hiss plays
+(audio/speaker.py set_hiss) until the next station's sound arrives. Each station
+landed on is said by name at once -- made ahead in the DJ's voice but brisker
 (BRISK), shortened for saying (speak_name: "BritCom 3", not the whole of "BritCom 3 -
-British Comedy Radio (Pumpkin FM OTRN)"), and cut off by the next click; a tick
-until the names are made (a minute or two after it's switched on or the list
-changes), or on a radio with no voice. Nothing tunes while turning.
+British Comedy Radio (Pumpkin FM OTRN)"); a tick until the names are made (a minute
+or two after it's switched on or the list changes) -- and TUNE_AFTER_S after its name
+it's tuned by itself, unless the dial's moved on: so spinning past stations only
+says their names, and a slow or broken station is just turned past. The dial stops
+at the ends with a low beep.
 
-The press: on a station that isn't playing, it starts it -- and the dial stays, so a
-slow or broken station is just turned past; on the one that's playing, it's the way
-out: a pip, and the knob is the volume again. There's no timeout. In the volume, the
-press is pause / play as ever. Pressed and turned (seeking, the Wi-Fi twist:
-io/knob.py) is untouched, as are the page's volume and buttons.
+A press is the way out, wherever the dial is: a pip, and the knob is the volume again
+(the station it's on stays; the hiss goes when its sound comes). There's no timeout.
+In the volume, the press is pause / play as ever. Pressed and turned (seeking, the
+Wi-Fi twist: io/knob.py) is untouched, as are the page's volume and buttons.
 
 Nothing is written to the card but the names' sound files (the cache, like the
 buttons' names).
 
 How it came to be (Phonette, 2026-12-21): first one preset button a click, tuned 2 s
 after the last -- too quick, muddled by slow stations; then a dial over the buttons;
-then, as the listener asked: all the stations, the name said quickly, a press to
-start one, a press on the playing one to leave. The twist was found too tightly
+then all the stations said by name, a press to start one -- which worked but
+confused: the old station played on under the names, and a name heard felt like it
+should play. So: an old radio's dial, with its hiss. The twist was found too tightly
 timed: now a 3 s window and a stop allowed, with 4 clicks each way to make up for it
 (counted, not guessed: test_knob_channels.py -- 1 accidental twist in 20000 random
 volume turns; 15 with 3 clicks).
@@ -46,6 +49,7 @@ import threading
 import time
 from collections.abc import Callable
 
+from sleepradiopi.audio import pcm
 from sleepradiopi.io.announce import Clip, beep, pip
 from sleepradiopi.io import presets as presets_mod
 
@@ -62,6 +66,8 @@ FLICK_GAP_S = 0.25                    # clicks closer than this to the last are 
 CLICKS_PER_STATION = 2                # the dial: this many clicks a station (about 10 a turn of the knob)
 BRISK = 1.15                          # the names' pace (x the voice's own; the DJ's is usually slower)
 SHORT_WORDS = 4                       # a name longer than this is cut at its first " - " to be said
+TUNE_AFTER_S = 0.5                    # a station is tuned this long after its name ends (unless the dial's moved on)
+SOUND_WAIT_S = 60.0                   # the hiss goes when the station's sound comes -- or after this, whatever
 
 
 def find_gesture(events: list, now: float) -> float | None:
@@ -109,14 +115,16 @@ def spoken_names(stations: list[dict]) -> list[str]:
 
 class KnobChannels:
     """Sits between the knob and the speaker: turns go to the volume, or (in tuning
-    mode) to the dial; a press is pause / play, or (tuning) starts a station or leaves."""
+    mode) to the dial; a press is pause / play, or (tuning) back to the volume."""
 
     def __init__(self, control, presets, stations: Callable[[], list[dict]] = lambda: [],
-                 names=None, clock: Callable[[], float] = time.monotonic) -> None:
+                 names=None, clock: Callable[[], float] = time.monotonic,
+                 timer: Callable = threading.Timer, watch: bool = True) -> None:
         """stations(): the radio's station list, as the page has it; names: the dial's
-        made-ahead names (io/button_names.Names, at BRISK), or None (ticks)."""
+        made-ahead names (io/button_names.Names, at BRISK), or None (ticks). timer, watch:
+        for the tests (watch False: heard() isn't called by a thread of its own)."""
         self.control, self.presets, self.stations, self.names = control, presets, stations, names
-        self.clock = clock
+        self.clock, self._timer_cls, self._watching = clock, timer, watch
         self._lock = threading.Lock()
         self._events: list = []          # recent volume turns: (when, clicks, volume before)
         self.active = False              # in tuning mode
@@ -124,6 +132,9 @@ class KnobChannels:
         self._said: list[str] = []
         self._on: int | None = None      # where the dial is in them (None: nowhere yet)
         self._acc = 0                    # clicks towards the next station (+ right, - left)
+        self._timer = None               # the station landed on, waiting to be tuned
+        self._waiting: dict | None = None    # the station tuned, its sound not come yet (the hiss on)
+        self._waiting_since = 0.0
         self._last_click = 0.0
         self._flick = False              # the twist's last flick may still be running on
 
@@ -188,19 +199,15 @@ class KnobChannels:
                     self._enter(before, now)
 
     def press(self) -> None:
-        """The knob pressed (a short press): pause / play; tuning, start the station
-        the dial's on -- or, on the one that's playing, back to the volume."""
-        if not self.active:
-            self.control.toggle()
-            return
-        with self._lock:
-            on = self._on
-            preset = self._preset(on) if on is not None else None
-        if preset is None or presets_mod.same(preset, self.presets.current()):
+        """The knob pressed (a short press): pause / play; tuning, back to the volume."""
+        if self.active:
             self._leave()
             return
-        log.info("knob: tuning: %s started", preset["name"])
-        self.presets._play(preset, "the dial")
+        with self._lock:
+            waiting, self._waiting = self._waiting, None
+        if waiting is not None:
+            self._hiss(False)                # (paused while the hiss waited for a station: no hiss either)
+        self.control.toggle()
 
     # --- tuning mode ---
     def _preset(self, i: int) -> dict | None:
@@ -235,7 +242,7 @@ class KnobChannels:
         self.bake()
 
     def _dial(self, clicks: int):
-        """CLICKS_PER_STATION clicks a station; a low beep turning past either end."""
+        """(Under _lock.) CLICKS_PER_STATION clicks a station; a low beep turning past either end."""
         if self._acc * clicks < 0:
             self._acc = 0                    # (turned back: counts from here)
         self._acc += clicks
@@ -249,11 +256,14 @@ class KnobChannels:
             log.info("knob: tuning: the %s of the list", "end" if way > 0 else "start")
             return lambda: self._clip(beep((220.0,), each_s=0.25))
         self._on = k
+        self._disarm()
         said, name = self._said[k], self._list[k]["name"]
-        return lambda: self._cue(said, name)
+        return lambda: self._land(k, said, name)
 
-    def _cue(self, said: str, name: str) -> None:
-        """The station's name, said at once (a tick till it's made)."""
+    def _land(self, k: int, said: str, name: str) -> None:
+        """The dial's on a station: what was playing is silenced (the hiss), its name
+        said at once (a tick till it's made), and it's tuned once the name's over."""
+        self._hiss(True)
         sound = None
         if self.names is not None:
             try:
@@ -265,14 +275,87 @@ class KnobChannels:
             sound, how = pip(0.03), "a tick (its name isn't made yet)"
         log.info("knob: tuning: %s: %s", name, how)
         self._clip(sound)
+        with self._lock:
+            if self._on != k or not self.active:
+                return
+            self._disarm()
+            t = self._timer = self._timer_cls(len(sound) / pcm.SAMPLE_RATE + TUNE_AFTER_S, self._tune, args=(k,))
+            t.daemon = True
+            t.start()
+
+    def _disarm(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def _tune(self, k: int) -> None:
+        """The dial stayed on station k: tune it (or, if it's what was playing, just let it be heard)."""
+        with self._lock:
+            if self._on != k:
+                return                       # (moved on)
+            self._timer = None
+            preset = self._preset(k)
+        if preset is None:
+            return
+        if not presets_mod.same(preset, self.presets.current()):
+            log.info("knob: tuning: %s tuned", preset["name"])
+            self.presets._play(preset, "the dial")
+        with self._lock:
+            self._waiting, self._waiting_since = preset, self.clock()
+        if self._watching:
+            threading.Thread(target=self._watch, args=(preset,), name="dial-sound", daemon=True).start()
+        self.heard()
+
+    def _watch(self, preset: dict) -> None:
+        while True:
+            with self._lock:
+                if self._waiting is not preset:
+                    return
+            if self.heard():
+                return
+            time.sleep(0.1)
+
+    def heard(self) -> bool:
+        """The station tuned: once its sound's coming (or it's been replaced, or given
+        up on), the hiss goes. True when there's nothing more to wait for."""
+        with self._lock:
+            preset, since = self._waiting, self._waiting_since
+        if preset is None:
+            return True
+        st = self.presets.station
+        playing = presets_mod.same(preset, self.presets.current())
+        if (playing and getattr(st, "radio_playing", False)) or not playing \
+                or self.clock() - since > SOUND_WAIT_S:
+            with self._lock:
+                if self._waiting is not preset:
+                    return True
+                self._waiting = None
+            self._hiss(False)
+            return True
+        return False
 
     def _leave(self) -> None:
+        """The press: back to the volume. A station landed on but not tuned yet is tuned
+        now; the hiss stays until its sound comes."""
         with self._lock:
             if not self.active:
                 return
+            pending = self._on if self._timer is not None else None
+            self._disarm()
+        if pending is not None:
+            self._tune(pending)
+        with self._lock:
             self.active = False
+            hissing_for_nothing = self._waiting is None
+        if hissing_for_nothing:
+            self._hiss(False)
         log.info("knob: tuning mode left; the knob is the volume again")
         self._clip(pip())
+
+    def _hiss(self, on: bool) -> None:
+        set_hiss = getattr(getattr(self.control, "speaker", None), "set_hiss", None)
+        if set_hiss is not None:
+            set_hiss(on)
 
     def _clip(self, audio) -> None:
         play = getattr(self.control, "play_clip", None)

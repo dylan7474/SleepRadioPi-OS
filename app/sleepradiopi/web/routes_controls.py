@@ -85,7 +85,7 @@ def build(ctx):
         {"eq_slots": [name|null x4]} (the sound each button picks in EQ mode: a ready-made
         one or one saved with /api/speaker/sounds),
         {"knob_channels": "off" | "spoken"} (the knob twisted left-right-left is a tuning dial
-        over the radio's stations till a press on the playing one: io/channels.py),
+        over the radio's stations, like an old radio, till it's pressed: io/channels.py),
         {"highpass": Hz} (the low cut; 0 = off); with "save": false the EQ, low cut and mono are heard
         but not saved (trying a sound: the phone app's speaker tuning), {"evenness": "off" | "gentle" | "strong"} (streams' volume evened out:
         audio/compressor.py), {"amp_plus": true | false} (Amp+: everything +6 dB louder, with a limiter) or
