@@ -2033,7 +2033,7 @@ function dialMark(e, m, i, strip) {                    // a station on the dial:
   };
   m.onpointerup = async ev => {
     m.onpointermove = m.onpointerup = null;
-    if (!moved) { DIAL.sel = DIAL.sel === i ? null : i; drawDesk(); return api("/api/dial", { play: i }).then(d => { Object.assign(DIAL, d); setTimeout(poll, 600); }).catch(err => toast(err.message)); }
+    if (!moved) { DIAL.sel = DIAL.sel === i ? null : i; drawDesk(); return api("/api/dial", { play: i, bank: dialBank() }).then(d => { Object.assign(DIAL, d); setTimeout(poll, 600); }).catch(err => toast(err.message)); }
     const list = [...DIAL.dial], [p] = list.splice(i, 1);
     if (off(ev)) {
       DIAL.sel = null;

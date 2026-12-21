@@ -695,6 +695,13 @@ def test_the_dial_over_http(tmp_path):
         code, d = call("/api/dial", {"dial": [RP], "bank": "night"})
         assert d["sets"]["night"][0]["label"] == "Radio Paradise" and d["sets"]["day"][0]["kind"] == "book"
         assert json.loads(conf.read_text())["dial_night"] == [RP] and d["in_use"] == "day"
+        r4 = {"kind": "radio", "name": "BBC Radio 4", "url": "http://r4/", "info": ""}
+        call("/api/dial", {"dial": [r4, RP], "bank": "night"})
+        code, d = call("/api/dial", {"play": 0, "bank": "night"})      # the night dial's first, not the day's
+        assert code == 200 and st.source["url"] == "http://r4/"
+        code, d = call("/api/dial", {"play": 1, "bank": "day"})        # (the day's: [BOOK, RP])
+        assert code == 200 and st.source["url"] == "http://rp/"
+        call("/api/dial", {"dial": [RP], "bank": "night"})
         code, d = call("/api/dial", {"dial": [], "bank": "dusk"})
         assert code == 400
         code, d = call("/api/dial", {"dial": [{"kind": "action", "action": "time"}]})
@@ -737,3 +744,13 @@ def test_played_from_off_with_nothing_before_zero_uses_the_default(tmp_path):
     ctl.before_zero = None
     ctl.play()
     assert sp.volume == ctl.default_volume == 40
+
+
+def test_the_pages_dial_click_says_which_dial():
+    """2026-12-21: a click on the night dial played the DAY dial's station at that place (the page
+    sent {"play": i} with no bank, and no bank means the day's). Every play from the page names it."""
+    import re
+    from pathlib import Path
+    page = (Path(__file__).parent.parent / "sleepradiopi" / "web" / "desktop.html").read_text()
+    plays = re.findall(r'api\("/api/dial", \{[^}]*play[^}]*\}', page)
+    assert plays and all("bank" in x for x in plays)
