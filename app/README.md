@@ -278,6 +278,12 @@ a stacking header between the Pi and the amp.
   on, and it's muted again only once the card has really played the click
   (timed from the card's own queue, `/proc/asound/.../status` "delay", plus
   the pipe: the estimate from write times ran a quarter-second short).
+- **Clicks and buzzes, explained** (`diag.py`): an underrun (the card ran dry,
+  which this amp clicks or buzzes on) is logged with what happened in the
+  1.5 s before it: the programme's writes (the biggest gap, the least queued),
+  the silence filled in, the page's requests (the slowest) and the load. The
+  last 20 are at `GET /api/diag/underruns`. In memory only: nothing is
+  written to the card, and a restart clears them.
 
 ### config.txt
 

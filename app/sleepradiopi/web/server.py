@@ -92,6 +92,20 @@ def make_handler(station: Station, output: Mp3Output, speaker=None,
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
+        # --- how long each request takes, for diag.py (an underrun says what the page was asking) ---
+        def parse_request(self) -> bool:
+            ok = super().parse_request()
+            if ok:
+                self._t0 = time.monotonic()      # (after the request arrived: not the wait on a kept-alive line)
+            return ok
+
+        def handle_one_request(self) -> None:
+            self._t0 = None
+            super().handle_one_request()
+            if self._t0 is not None:
+                from sleepradiopi import diag
+                diag.note("http", f"{self.command} {urlparse(self.path).path}", (time.monotonic() - self._t0) * 1000)
+
         # --- the optional password (config/auth.py) --------------------------------------
 
         def _local(self) -> bool:
@@ -255,6 +269,9 @@ def make_handler(station: Station, output: Mp3Output, speaker=None,
                 self.end_headers()
             elif path in ("/analyser/", "/analyser/index.html"):
                 self._send(ANALYSER, "text/html; charset=utf-8")
+            elif path == "/api/diag/underruns":          # what the radio was doing before each recent click or buzz
+                from sleepradiopi import diag
+                self._send(json.dumps({"underruns": diag.underruns()}).encode(), "application/json")
             elif path == "/api/status":
                 status = station.status()
                 if speaker is not None:

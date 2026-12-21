@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from sleepradiopi import diag
 from sleepradiopi.audio import compressor, spectrum
 from sleepradiopi.audio import pcm
 from sleepradiopi.audio.eq import DEFAULT_BY_TYPE, DEFAULT_SLOTS, PRESETS, Equalizer, clamp, expand, preset_bands, validate_by_type, validate_slots
@@ -86,6 +87,7 @@ class SpeakerOutput:
         self.keep_awake = keep_awake     # the card stays open once opened, silence while nothing plays (setting amp_keep_awake)
         self._amp_on = True              # (kept awake: whether the amp pin is up, so it's written only on a change)
         self.card_status = CARD_STATUS if command is None else None   # (a test's stand-in has no card)
+        self._show_wrote = time.monotonic()  # (the programme's last block: the gap to the next, for diag.py)
         self._clip_heard_at = 0.0        # when the last clip's end reaches the speaker (the amp off after it)
         self._fed_until = 0.0            # time.monotonic() when what's been written to the card runs out
         self.amp = amp                   # an ampmute.AmpMute: the amp's MUTE pin, low while the card is closed
@@ -135,7 +137,9 @@ class SpeakerOutput:
             self.eq.reset()              # don't replay the end of the last session
         # Unbuffered: Python 3.14 buffers pipes 128 KB (~0.75 s of audio), which would
         # delay every knob turn and pause by that much on top of the small pipe below.
-        self._proc = subprocess.Popen(self.command, stdin=subprocess.PIPE, bufsize=0)
+        self._proc = subprocess.Popen(self.command, stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
+        proc = self._proc
+        threading.Thread(target=lambda: self._read_aplay(proc), name="aplay-said", daemon=True).start()
         self._opened_at = time.monotonic()
         try:
             fcntl.fcntl(self._proc.stdin, F_SETPIPE_SZ, PIPE_BYTES)
@@ -145,6 +149,22 @@ class SpeakerOutput:
             self.amp.unmute_soon()       # (a moment after the card opens: its pop goes unheard)
             self._amp_on = True
         log.info("speaker on")
+
+    def _read_aplay(self, proc) -> None:
+        """What aplay says (its stderr): an underrun is logged with what happened just before it
+        (diag.py, in memory only); anything else as it is."""
+        from sleepradiopi import diag
+        try:
+            for raw in proc.stderr:
+                line = raw.decode(errors="replace").strip()
+                if not line:
+                    continue
+                if "underrun" in line:
+                    log.warning("speaker: %s -- %s", line, diag.describe(diag.underrun(line)))
+                else:
+                    log.info("aplay: %s", line)
+        except (OSError, ValueError):
+            pass
 
     def _close(self) -> None:
         proc, self._proc = self._proc, None
@@ -245,6 +265,8 @@ class SpeakerOutput:
             if self._show_on and not clip and not dry:   # (kept awake, the show between bursts: the card
                 time.sleep(0.02)                         # still has plenty; only a real stall gets silence)
                 continue
+            if self._show_on:
+                diag.note("fill")            # (the show stalled: silence, so the card doesn't run dry)
             if not self._emit(None, SLICE_FRAMES):   # blocks on aplay: real time
                 time.sleep(0.1)
 
@@ -275,6 +297,9 @@ class SpeakerOutput:
                 if self._unheard_t0 > now:
                     time.sleep(self._unheard_t0 - now)
             return
+        now = time.monotonic()
+        diag.note("show", ms=(now - self._show_wrote) * 1000, extra=self._fed_until - now)
+        self._show_wrote = now
         for i in range(0, len(block), SLICE_FRAMES):
             self._show_at = time.monotonic()     # (before waiting for _io: the pump makes way)
             if not self._emit(block[i:i + SLICE_FRAMES]):
