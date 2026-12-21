@@ -144,3 +144,32 @@ def test_kept_awake_a_bursty_stream_gets_no_silence_between_its_bursts(tmp_path)
     finally:
         sp.keep_awake = False
         sp.stop()
+
+
+def test_a_clip_played_while_paused_leaves_the_amp_muted_after(tmp_path):
+    """2026-12-21: the knob's switch click (played after the pause) unmuted the amp, and nothing muted it
+    again -- an idle amp, unmuted, buzzes. Once the clip is over, the pin is low again."""
+    from sleepradiopi.audio.ampmute import AmpMute
+    from sleepradiopi.io.announce import Clip, click
+    pin = tmp_path / "value"
+    pin.write_text("0")
+    sp, _ = _speaker(tmp_path, keep_awake=True)
+    sp.amp = AmpMute(pin, delay_s=0.02, status=None)
+    try:
+        sp.start()
+        sp.write(np.full((4096, pcm.CHANNELS), 1000, np.int16))
+        time.sleep(0.1)
+        sp.set_enabled(False)                     # paused: muted
+        assert pin.read_text() == "0"
+        sp.play_test(Clip(click(False), "switch", "Switched off", at_volume=75))
+        assert pin.read_text() == "1"             # the click is heard...
+        end = time.monotonic() + 3
+        while sp.test is not None and time.monotonic() < end:
+            time.sleep(0.02)
+        time.sleep(0.05)
+        assert sp.test is None and pin.read_text() == "0"    # ...and then the amp is off again
+    finally:
+        sp.keep_awake = False
+        sp.stop()
+        with sp._lock:
+            sp._close()

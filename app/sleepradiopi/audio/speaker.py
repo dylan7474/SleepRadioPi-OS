@@ -45,7 +45,8 @@ PIPE_BYTES = 16384           # ~93 ms of audio queued in the pipe to aplay
 ALSA_BUFFER_US = 500_000     # aplay's own buffer; 250 / 350 ms under-ran now and then while the voice reloaded
 SHOW_STALL_S = 0.25          # the show hasn't written for this long (a book seeking, a station
                              # connecting): the pump plays a clip on, so a button's words aren't held up
-LOW_WATER_S = 0.15           # kept awake: silence goes in only when the card holds less than this (a real stall);
+LOW_WATER_S = 0.3            # kept awake: silence goes in only when the card holds less than this (a real stall);
+                             # (0.15 under-ran -- a click on a MAX98357A -- now and then on a busy Zero 2 W, 2026-12-21)
                              # a stream's ordinary bursts leave it far fuller (its buffer is ALSA_BUFFER_US)
 STUCK_S = 120.0              # the card won't open for this long: on_stuck() (the radio restarts)
 DB_PER_STEP = 0.5            # volume 100 = full scale, 0 = silent
@@ -269,6 +270,8 @@ class SpeakerOutput:
                     with self._lock:
                         if self.test is test:
                             self.test = None
+                            if self.keep_awake:
+                                self._sync()     # (a clip over while paused: the amp muted again -- idle, it buzzes)
                     if self.eq is not None:
                         self.eq.reset()      # don't replay the show from before the test
                     log.info("speaker: %s finished", test.label)
@@ -795,10 +798,10 @@ class SpeakerControl:
             self._switch(False)
         elif before == 0 and after > 0:
             self.before_zero = None
-            if self.paused:
+            self._switch(True)                   # (the click first, like a switch -- and not after a station's
+            if self.paused:                      # seconds of reconnecting, over the start of its sound)
                 log.info("speaker: the knob turned up from zero: playing")
                 self.play()
-            self._switch(True)
 
     def _switch(self, on: bool) -> None:
         """The click of an old radio's volume switch, at SWITCH_VOLUME whatever the knob says."""

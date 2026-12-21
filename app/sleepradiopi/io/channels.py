@@ -75,6 +75,7 @@ BRISK = 1.15                          # the names' pace (x the voice's own; the 
 SHORT_WORDS = 4                       # a name longer than this is cut at its first " - " to be said
 TUNE_AFTER_S = 0.5                    # a station is tuned this long after its name ends (unless the dial's moved on)
 SOUND_WAIT_S = 60.0                   # the hiss goes when the station's sound comes -- or after this, whatever
+STATUS_CACHE_S = 5.0                  # status() reads the dial's list at most this often
 SETTLED_S = 5.0                       # the station heard this long, and no turn for this long: back to the volume
 SOFT_TICK = 0.3                       # ...with a tick this quiet (x the pips' own)
 
@@ -186,6 +187,7 @@ class KnobChannels:
         self._waiting_since = 0.0
         self._sound_since: float | None = None   # what the dial's on, heard since (None: not sounding)
         self._last_click = 0.0
+        self._cache: tuple | None = None     # (when, stations()): for status()
         self._events: list = []          # recent volume turns, for the twist: (when, clicks, volume, paused) before each
         self._flick = False              # the twist's last flick may still be running on
 
@@ -216,7 +218,7 @@ class KnobChannels:
                    "n": len(self._list) if self.active else None}
         try:                                 # (what's playing, as a place on what it tunes over: the needle at rest)
             now = self.presets.current()
-            items = self.stations()
+            items = self._cached_stations()
             out["playing"] = next((i for i, s in enumerate(items) if presets_mod.same(
                 presets_mod.validate(s) if s.get("kind") else
                 presets_mod.validate({"kind": "radio", "name": s["name"], "url": s["url"], "info": s.get("info", "")}), now)), None)
@@ -224,7 +226,16 @@ class KnobChannels:
             out["playing"] = None
         return out
 
+    def _cached_stations(self) -> list[dict]:
+        """stations(), read at most every STATUS_CACHE_S (the page asks for the status every second or
+        two; reading and checking the settings each time is work a playing Zero can do without)."""
+        now = self.clock()
+        if self._cache is None or now - self._cache[0] > STATUS_CACHE_S:
+            self._cache = (now, self.stations())
+        return self._cache[1]
+
     def bake(self) -> None:
+        self._cache = None                   # (the list may have changed: read it afresh)
         """Have the names made ahead (at start, and coming in: the list may have changed)."""
         if self.names is None or not self.tuner:
             return
