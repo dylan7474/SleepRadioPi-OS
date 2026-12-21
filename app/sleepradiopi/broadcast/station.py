@@ -336,7 +336,7 @@ class Station:
         # straight through {"kind": "album", "folder", "title", "artist", "track"}.
         self._source: dict | None = None
         self._loudness: tuple = (None, {})     # (the source a button played, its {"evenness", "amp_plus"}): see tune()
-        self.boost_db: float | None = None    # Amp+: the lift on the stream now (dB), for the page
+        compressor.BUTTON_AMP = self.button_amp   # (the speaker asks it, for Amp+)
         self._switch = threading.Event()     # the source changed: whatever plays gives way
         self._radio_heard = False            # a station has made a sound since start-up
         self._in_music = False               # the music show is playing (not a station, album or book)
@@ -923,15 +923,13 @@ class Station:
         else the radio's own setting."""
         mine, loud = self._loudness
         loud = loud if mine is source else {}
-        self.boost_db = None
-        return (radio_mod.Leveller(amp_plus=loud.get("amp_plus")),
-                compressor.Evener(loud.get("evenness"), loud.get("amp_plus")))
+        return radio_mod.Leveller(), compressor.Evener(loud.get("evenness"))
 
-    def _levelled(self, leveller, evener, block: np.ndarray) -> np.ndarray:
-        """A stream's block levelled and evened out (Amp+: the lift shown on the page as boost_db)."""
-        out = evener.process(leveller.process(block), leveller.extra)
-        self.boost_db = round(leveller.lift_db, 1) if evener.amp_plus else None
-        return out
+    def button_amp(self) -> bool | None:
+        """The Amp+ of the button that put on what's playing (None: no button, or it doesn't say): the speaker's
+        (audio/compressor.py BUTTON_AMP)."""
+        mine, loud = self._loudness
+        return loud.get("amp_plus") if mine is not None and mine is self._source else None
 
     def _run_radio(self, tuned: dict) -> None:
         """Play a station until the source changes, the show ends, or it stays
@@ -989,7 +987,7 @@ class Station:
                         identify.listener.feed(block)  # (...and What's this?, while it's listening: audio/identify.py)
                         block = cleaner.process(block)
                     # (a room's speech comes at its own level: it isn't levelled like a stream -- playback/room.py)
-                    self._write(block if getattr(stream, "levelled", False) else self._levelled(leveller, evener, block))
+                    self._write(block if getattr(stream, "levelled", False) else evener.process(leveller.process(block)))
             finally:
                 stream.close()
                 self.radio_stream = None
@@ -2468,7 +2466,7 @@ class Station:
                         restart = True
                         break
                     self._radio_heard = True     # (music_started: confirms an update)
-                    self._write(self._levelled(leveller, evener, block))
+                    self._write(evener.process(leveller.process(block)))
                     pos += len(block) * 1000 / pcm.SAMPLE_RATE     # (exact: whole ms would drift ~30 s an hour)
                     self.book_now["pos_ms"] = int(pos)
                     if time.monotonic() - saved_at > BOOK_SAVE_S:
@@ -2612,7 +2610,7 @@ class Station:
                         playing = True
                         last_sound = time.monotonic()
                         self._radio_heard = True
-                        self._write(self._levelled(leveller, evener, block))
+                        self._write(evener.process(leveller.process(block)))
                         pos += len(block) * 1000 / pcm.SAMPLE_RATE
                         if not total and stream.total_bytes:  # no length in the feed: from the size (~128 kbps)
                             total = stream.total_bytes * 8 // 128
@@ -3127,16 +3125,12 @@ class Station:
 
     # --- status ----------------------------------------------------------------------
 
-    def _loudness_status(self) -> dict | None:
-        """The stream playing now (None: none): its button's evenness (None: the radio's), whether Amp+ is on (the
-        button's or the radio's) and, while it is, the lift (dB) the Leveller has on now."""
-        src = self._source
-        if src is None or src.get("kind") not in ("radio", "book", "episode"):
-            return None
+    def _loudness_status(self) -> dict:
+        """What's playing: its button's evenness (None: the radio's) and whether Amp+ is on now (the button's or the
+        radio's)."""
         mine, loud = self._loudness
-        loud = loud if mine is src else {}
-        on = compressor.amp_plus(loud.get("amp_plus"))
-        return {"evenness": loud.get("evenness"), "amp_plus": on, "boost_db": self.boost_db if on else None}
+        loud = loud if mine is not None and mine is self._source else {}
+        return {"evenness": loud.get("evenness"), "amp_plus": compressor.amp_plus_now()}
 
     def _source_status(self, on_air: OnAir | None) -> dict | None:
         src = self._source

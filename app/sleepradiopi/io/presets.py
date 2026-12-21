@@ -106,8 +106,8 @@ def validate(preset) -> dict | None:
     A preset that plays something may carry "sound": the name of the EQ sound it gets
     (a ready-made one or one saved on the page); without it the kind of audio decides.
     A station, podcast or book may carry "evenness" ("off" | "gentle" | "strong"; without it, the radio's setting) and
-    "amp_plus" (true / false: Amp+, a quiet stream lifted up to +12 dB with a limiter; without it, the radio's
-    setting), for while it plays."""
+    "amp_plus" (true / false: Amp+, everything +6 dB louder with a limiter; without it, the radio's setting), for
+    while it plays."""
     out = _validate(preset)
     if out is not None and out["kind"] in LOUD_KINDS:
         even = preset.get("evenness")

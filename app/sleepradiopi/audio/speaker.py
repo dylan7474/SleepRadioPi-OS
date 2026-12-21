@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sleepradiopi.audio import spectrum
+from sleepradiopi.audio import compressor, spectrum
 from sleepradiopi.audio import pcm
 from sleepradiopi.audio.eq import DEFAULT_BY_TYPE, DEFAULT_SLOTS, PRESETS, Equalizer, clamp, expand, preset_bands, validate_by_type, validate_slots
 from sleepradiopi.audio.noise import KINDS as NOISE_KINDS, NoiseGen
@@ -101,6 +101,7 @@ class SpeakerOutput:
         self._show_at = 0.0              # when the show last came to write (time.monotonic())
         self._opened_once = False
         self.level = 0.0                 # the last slice's mean |sample|, before the volume (io/lamps.py)
+        self._limiter = None             # Amp+ on: its limiter (audio/compressor.py), kept from slice to slice
         self.watch_until = 0.0           # the frequency display is open (audio/spectrum.py): keep the last samples till then
         self._scope = np.zeros(0, np.float32)
         self._scope_at = 0.0
@@ -278,7 +279,14 @@ class SpeakerOutput:
             if self.level_at < self.watch_until:  # (someone's looking at the frequency display: what the speaker gets, mono)
                 self._scope = np.concatenate((self._scope, x.mean(axis=1).astype(np.float32) / 32768))[-spectrum.SCOPE_N:]
                 self._scope_at = self.level_at
-            part = np.clip(x * g, -32768, 32767).astype(np.int16)
+            if test is None and compressor.amp_plus_now():     # Amp+: everything louder, its peaks held by a limiter
+                if self._limiter is None:
+                    self._limiter = compressor.limiter()
+                y = self._limiter.process(x * np.float32(g * compressor.AMP_PLUS_GAIN / 32768.0))
+                part = np.clip(np.rint(y * 32767.0), -32768, 32767).astype(np.int16)
+            else:
+                self._limiter = None
+                part = np.clip(x * g, -32768, 32767).astype(np.int16)
             try:
                 view = memoryview(part.tobytes())
                 while view:                          # (unbuffered: a write can take part of it)
@@ -532,9 +540,8 @@ class SpeakerControl:
         log.info("streams evened out: %s", value)
 
     def set_amp_plus(self, value: bool, save: bool = True) -> None:
-        """Amp+ for streams (audio/compressor.py AMP_PLUS): quiet ones may be lifted up to +12 dB instead of +6, with a
-        limiter. A button can say otherwise for its own. Heard within a few seconds (ValueError unless true/false)."""
-        from sleepradiopi.audio import compressor
+        """Amp+ (audio/compressor.py AMP_PLUS): everything the speaker plays +6 dB louder, its peaks held by a limiter.
+        A station, podcast or book button can say otherwise while it plays. Heard at once (ValueError unless true/false)."""
         if not isinstance(value, bool):
             raise ValueError("amp_plus must be true or false")
         if compressor.AMP_PLUS == value:

@@ -2160,7 +2160,7 @@ function buttonView(o, box) {
           .map(([v, t]) => el("option", { value: v, textContent: t, selected: (st.preset.evenness || "") === v })));
       even.onchange = () => keep("evenness", even.value);
       amp = el("select", { className: "steploud", "aria-label": "Amp+ for " + st.label,
-                           title: "Amp+: a quiet stream may be lifted up to +12 dB (instead of +6), worked out as it plays, with a limiter so it can't clip" },
+                           title: "Amp+ while this plays: everything about +6 dB louder, with a limiter · Radio default: the switch in Speakers" },
         ...[["", "Amp+: radio default"], ["off", "Amp+ off"], ["on", "Amp+ on"]]
           .map(([v, t]) => el("option", { value: v, textContent: t,
                                           selected: (st.preset.amp_plus === true ? "on" : st.preset.amp_plus === false ? "off" : "") === v })));
@@ -2169,7 +2169,7 @@ function buttonView(o, box) {
     }
     if (snd) li.classList.add("hasSound");
     if (even) li.classList.add("hasLoud");
-    const boost = st.playing && S?.loudness?.amp_plus && S.loudness.boost_db != null ? ` · Amp+ ${S.loudness.boost_db > 0 ? "+" : ""}${S.loudness.boost_db} dB` : "";
+    const boost = st.playing && even && S?.loudness?.amp_plus ? " · Amp+ on" : "";
     li.append(el("span", { className: "n", textContent: o.slot ? "" : k + 1 }),
               el("b", { className: st.playing ? "playing" : "" }, st.label, el("small", { textContent: KIND[it.kind] + (st.playing ? (S?.speaker?.playing === false ? " · tuned, paused" : " · playing") : "") + boost })),
               el("span", { className: "len", textContent: st.named === false ? "pips, until its name is made" : "", title: st.named === false ? "The radio is making its spoken name; until then it gives pips" : "" }), ...(snd ? [snd] : []), ...(even ? [even, amp] : []), p);
@@ -6106,8 +6106,8 @@ const UI = {
       grp("Even out the volume",
         srow("Streams", seg([["off", "Off"], ["gentle", "Gentle"], ["strong", "Strong"]], sp.evenness || "off", v => act(() => api("/api/speaker", { evenness: v })))),
         help("For internet stations, podcasts, audiobooks and receivers whose volume jumps about: quiet stretches are brought up and loud ones held down, all the time, like a compressor. Gentle keeps music lively; Strong suits talk and late at night. Your own music is levelled per song already, and the DJ isn't touched. Heard at once."),
-        srow(S?.loudness?.amp_plus && S.loudness.boost_db != null ? `Amp+ (now ${S.loudness.boost_db > 0 ? "+" : ""}${S.loudness.boost_db} dB)` : "Amp+", seg([[false, "Off"], [true, "On"]], !!sp.amp_plus, v => act(() => api("/api/speaker", { amp_plus: v })))),
-        help("For very quiet stations, podcasts and audiobooks: the radio already lifts a quiet one by up to +6 dB; with Amp+ it may lift it by up to +12 dB, worked out as it plays, with a limiter so loud moments can't distort. It can bring up hiss on poor streams. A button can have its own (the Buttons window).")),
+        srow("Amp+", seg([[false, "Off"], [true, "On"]], !!sp.amp_plus, v => act(() => api("/api/speaker", { amp_plus: v })))),
+        help("More volume than the knob gives: everything the speaker plays (stations, your music, podcasts, books, the DJ, the noise) about +6 dB louder, with a limiter so loud moments are held down instead of distorting. With Even out the volume on too, the quiet stretches come up as well. A station, podcast or book button can have its own (the Buttons window).")),
       grp("How the knob turns", srow("Knob", seg([["auto", "Automatic"], ["fine", "Fine"], ["normal", "Normal"], ["coarse", "Coarse"]], sp.knob_mode, v => act(() => api("/api/speaker", { knob_mode: v })))),
         help("Automatic: a slow turn moves a step a click, a quick spin bigger steps. Fine 1, Normal 2, Coarse 5.")),
       grp("The radio's speakers",

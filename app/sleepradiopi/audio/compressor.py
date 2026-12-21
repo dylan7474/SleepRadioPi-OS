@@ -10,9 +10,10 @@ jumps (no zipper noise). A limiter keeps the peaks under CEILING, from the first
 known (pcm.LOUDNESS_TARGET_RMS, ~-19 dBFS) and the settings mean the same on every station.
 
 MODE is the setting (stream_evenness): "off", "gentle" or "strong", read by each Evener on every block, so a change is
-heard at once. A button can give its stream its own mode instead (Evener(mode)), and Amp+ (Evener(amp_plus=True)): the
-Leveller may then lift a quiet stream further than its usual +6 dB, the extra (`extra`, worked out on the fly by the
-Leveller) is put on here in floating point, and the limiter is always on so the extra can't clip. In numpy: a few dozen steps a block, well under 1% of a core on a PC.
+heard at once. A button can give its stream its own mode instead (Evener(mode)).
+
+Amp+ (AMP_PLUS, the setting stream_amp_plus; a station, podcast or book button can say otherwise for while it plays:
+BUTTON_AMP) is the speaker's: everything it plays AMP_PLUS_GAIN louder, through a Limiter (audio/speaker.py). In numpy: a few dozen steps a block, well under 1% of a core on a PC.
 """
 from __future__ import annotations
 
@@ -28,10 +29,12 @@ MODES = ("off", "gentle", "strong")
 PRESETS = {                  # target dBFS, ratio, attack ms, release ms, most lift dB, floor dBFS
     "gentle": (-21.0, 2.0, 20.0, 1500.0, 9.0, -50.0),
     "strong": (-21.0, 4.0, 10.0, 1000.0, 15.0, -55.0),
-    "limit": (-21.0, 1.0, 10.0, 1000.0, 0.0, -50.0),     # (ratio 1: no compression, only the limiter -- Amp+ with "off")
+    "limit": (-21.0, 1.0, 10.0, 1000.0, 0.0, -50.0),     # (ratio 1: no compression, only the limiter -- Amp+)
 }
 MODE = "off"
-AMP_PLUS = False             # the setting (stream_amp_plus): Amp+ for streams whose button doesn't say
+AMP_PLUS = False             # the setting (stream_amp_plus): Amp+, everything the speaker plays louder
+AMP_PLUS_GAIN = 2.0          # +6 dB
+BUTTON_AMP = lambda: None    # the playing button's own Amp+ (True / False; None: it doesn't say), set by the station
 
 
 def mode(value) -> str:
@@ -93,33 +96,32 @@ class Compressor:
         return np.clip(x * np.minimum(ramp, cap)[:n, None], -1.0, 1.0)                           # first sample: a burst never clips)
 
 
-def amp_plus(own: bool | None) -> bool:
-    """Amp+ on or off now: the button's, else the radio's setting."""
+def amp_plus_now() -> bool:
+    """Amp+ on or off now: the playing button's, else the radio's setting."""
+    own = BUTTON_AMP()
     return AMP_PLUS if own is None else own
+
+
+def limiter() -> Compressor:
+    """A limiter only (Amp+ at the speaker): float32 in and out, peaks held under CEILING."""
+    return Compressor(*PRESETS["limit"])
 
 
 class Evener:
     """One stream's: int16 blocks in and out, as its button's mode says, else MODE now (a fresh compressor when it
-    changes). With Amp+ the limiter is always on, and `extra` (a gain, 1.0 or more) is put on before it."""
+    changes)."""
 
-    def __init__(self, mode: str | None = None, amp_plus: bool | None = None) -> None:
+    def __init__(self, mode: str | None = None) -> None:
         self.own = mode               # the button's mode (None: the radio's, MODE)
-        self.own_amp = amp_plus       # the button's Amp+ (None: the radio's, AMP_PLUS)
         self.mode = "off"
         self.comp: Compressor | None = None
 
-    @property
-    def amp_plus(self) -> bool:
-        return amp_plus(self.own_amp)
-
-    def process(self, block: np.ndarray, extra: float = 1.0) -> np.ndarray:
+    def process(self, block: np.ndarray) -> np.ndarray:
         want = self.own or MODE
-        if want == "off" and self.amp_plus:
-            want = "limit"
         if want != self.mode:
             self.mode = want
             self.comp = Compressor(*PRESETS[want]) if want in PRESETS else None
         if self.comp is None or len(block) == 0:
             return block
-        y = self.comp.process(block.astype(np.float32) * (max(1.0, extra) / 32768.0))
+        y = self.comp.process(block.astype(np.float32) / 32768.0)
         return np.clip(np.rint(y * 32767.0), -32768, 32767).astype(np.int16)

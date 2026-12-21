@@ -86,7 +86,7 @@ def build(ctx):
         one or one saved with /api/speaker/sounds),
         {"highpass": Hz} (the low cut; 0 = off); with "save": false the EQ, low cut and mono are heard
         but not saved (trying a sound: the phone app's speaker tuning), {"evenness": "off" | "gentle" | "strong"} (streams' volume evened out:
-        audio/compressor.py), {"amp_plus": true | false} (quiet streams lifted up to +12 dB, not +6) or
+        audio/compressor.py), {"amp_plus": true | false} (Amp+: everything +6 dB louder, with a limiter) or
         {"test": "bass" | "sweep" | "pink" | "left" | "right" | "sides" | "phase" | "tune" | "steady" | "stop"}
         ("steady": pink noise through the EQ, for the phone app's usable bass and treble) or
         {"test": "tone", "hz": 20-20000, "db": -90..0} (three beeps: the phone app's hearing check)
