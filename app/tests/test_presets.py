@@ -746,13 +746,15 @@ def test_a_stream_button_keeps_its_evenness_and_amp_plus() -> None:
     st = {"kind": "radio", "name": "Quiet FM", "url": "http://q/"}
     assert pm.validate(st | {"evenness": "strong", "amp_plus": True})["evenness"] == "strong"
     assert pm.validate(st | {"evenness": "strong", "amp_plus": True})["amp_plus"] is True
-    out = pm.validate(st | {"amp_plus": False})
+    assert pm.validate(st | {"amp_plus": False})["amp_plus"] is False   # off on this button, whatever the radio's
+    out = pm.validate(st)
     assert "amp_plus" not in out and "evenness" not in out           # nothing set: the radio's own setting
     with pytest.raises(ValueError):
         pm.validate(st | {"evenness": "loud"})
     with pytest.raises(ValueError):
         pm.validate(st | {"amp_plus": "yes"})
     assert pm.loudness(pm.validate(st | {"amp_plus": True})) == {"amp_plus": True}
+    assert pm.loudness(pm.validate(st | {"amp_plus": False})) == {"amp_plus": False}
     assert pm.loudness(pm.validate(st)) is None
 
 

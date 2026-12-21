@@ -531,6 +531,19 @@ class SpeakerControl:
             self._save_setting("stream_evenness", value)
         log.info("streams evened out: %s", value)
 
+    def set_amp_plus(self, value: bool, save: bool = True) -> None:
+        """Amp+ for streams (audio/compressor.py AMP_PLUS): quiet ones may be lifted up to +12 dB instead of +6, with a
+        limiter. A button can say otherwise for its own. Heard within a few seconds (ValueError unless true/false)."""
+        from sleepradiopi.audio import compressor
+        if not isinstance(value, bool):
+            raise ValueError("amp_plus must be true or false")
+        if compressor.AMP_PLUS == value:
+            return
+        compressor.AMP_PLUS = value
+        if save:
+            self._save_setting("stream_amp_plus", value)
+        log.info("streams' Amp+: %s", "on" if value else "off")
+
     # --- the buttons' EQ mode (io/presets.py): the sound on each button -----------------------
 
     def set_eq_slots(self, slots) -> list:
@@ -867,6 +880,7 @@ class SpeakerControl:
     def status(self) -> dict:
         from sleepradiopi.audio import compressor
         status = {"volume": self.speaker.volume, "playing": not self.paused, "knob_mode": self.knob_mode, "evenness": compressor.MODE,
+                  "amp_plus": compressor.AMP_PLUS,
                   "mono": self.speaker.mono, "sleep_min": None, "sleep_left_s": None, "slept": self.slept,
                   "noise": {"on": self.speaker.noise is not None, "kind": self.noise_kind,
                             "mix": self.speaker.noise_mix,

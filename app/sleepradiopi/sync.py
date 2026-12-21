@@ -184,7 +184,7 @@ RADIO_OWN = {"speaker_mono", "speaker_eq", "speaker_highpass_hz", "speaker_volum
              "broadcast_voice", "news_voice",
              # (the room's and the speaker's, not the programme's -- each radio's own since 1.9.96)
              "news_quiet_hours", "news_quiet_start_min", "news_quiet_end_min", "room_level", "noise_reduction",
-             "broadcast_announcer_volume", "stream_evenness", "startup_sound", "notify", "lightning_bell",
+             "broadcast_announcer_volume", "stream_evenness", "stream_amp_plus", "startup_sound", "notify", "lightning_bell",
              # (every notification setting is each radio's own, since 1.9.105: the bell, what's shown, the old Alerts switch)
              "lightning_when", "aircraft_off", "conditions_alerts",
              "background_url"}    # (the DJ's and the news's voice: each radio's choice; the packs themselves sync)

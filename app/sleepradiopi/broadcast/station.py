@@ -653,7 +653,7 @@ class Station:
         ({"name", "url"}, kind "radio" by default) or an album straight through
         ({"kind": "album", "folder"}) -- or None to go back to the show. Heard at
         once if the radio is playing. ValueError if it isn't one.
-        loudness (a button's): {"evenness": "off" | "gentle" | "strong", "amp_plus": True}, for this source only
+        loudness (a button's): {"evenness": "off" | "gentle" | "strong", "amp_plus": True | False}, for this source only
         (a station, book or podcast: anything played after it has the radio's own setting)."""
         if source is not None and source.get("kind") == "album" and source.get("root") == "ondemand" \
                 and KEPT + str(source.get("folder")) in {KEPT + p for p in self.kept.paths} \
@@ -924,8 +924,8 @@ class Station:
         mine, loud = self._loudness
         loud = loud if mine is source else {}
         self.boost_db = None
-        return (radio_mod.Leveller(amp_plus=bool(loud.get("amp_plus"))),
-                compressor.Evener(loud.get("evenness"), bool(loud.get("amp_plus"))))
+        return (radio_mod.Leveller(amp_plus=loud.get("amp_plus")),
+                compressor.Evener(loud.get("evenness"), loud.get("amp_plus")))
 
     def _levelled(self, leveller, evener, block: np.ndarray) -> np.ndarray:
         """A stream's block levelled and evened out (Amp+: the lift shown on the page as boost_db)."""
@@ -3128,13 +3128,15 @@ class Station:
     # --- status ----------------------------------------------------------------------
 
     def _loudness_status(self) -> dict | None:
-        """What a button set for the source playing now (None: the radio's own setting): its evenness, Amp+ and,
-        while Amp+ is working, the lift (dB) the Leveller has on now."""
-        mine, loud = self._loudness
-        if mine is None or mine is not self._source or not loud:
+        """The stream playing now (None: none): its button's evenness (None: the radio's), whether Amp+ is on (the
+        button's or the radio's) and, while it is, the lift (dB) the Leveller has on now."""
+        src = self._source
+        if src is None or src.get("kind") not in ("radio", "book", "episode"):
             return None
-        return {"evenness": loud.get("evenness"), "amp_plus": bool(loud.get("amp_plus")),
-                "boost_db": self.boost_db if loud.get("amp_plus") else None}
+        mine, loud = self._loudness
+        loud = loud if mine is src else {}
+        on = compressor.amp_plus(loud.get("amp_plus"))
+        return {"evenness": loud.get("evenness"), "amp_plus": on, "boost_db": self.boost_db if on else None}
 
     def _source_status(self, on_air: OnAir | None) -> dict | None:
         src = self._source

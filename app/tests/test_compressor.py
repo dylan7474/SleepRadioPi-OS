@@ -166,3 +166,27 @@ def test_the_leveller_says_its_lift() -> None:
     for i in range(40):
         lev.process(tone(0.25, -40))
     assert lev.lift_db == pytest.approx(12.0, abs=0.2) and lev.extra == pytest.approx(2.0, abs=0.05)
+
+
+def test_the_radios_amp_plus_is_used_unless_the_button_says(monkeypatch) -> None:
+    monkeypatch.setattr(compressor, "MODE", "off")
+    monkeypatch.setattr(compressor, "AMP_PLUS", True)
+    x = tone(12, -35)
+    tail = slice(-RATE * 2, None)
+    assert db(run_own(x, None, None)[tail]) == pytest.approx(-35 + 12, abs=0.7)    # the radio's: on
+    assert db(run_own(x, None, False)[tail]) == pytest.approx(-35 + 6, abs=0.7)    # the button's: off
+    monkeypatch.setattr(compressor, "AMP_PLUS", False)
+    assert db(run_own(x, None, None)[tail]) == pytest.approx(-35 + 6, abs=0.7)
+
+
+def test_amp_plus_is_set_on_the_speaker_and_saved(tmp_path, monkeypatch) -> None:
+    from sleepradiopi.audio import speaker as sp
+    monkeypatch.setattr(compressor, "AMP_PLUS", False)
+    saved = {}
+
+    class Ctl:
+        def _save_setting(self, k, v): saved[k] = v
+    sp.SpeakerControl.set_amp_plus(Ctl(), True)
+    assert compressor.AMP_PLUS is True and saved == {"stream_amp_plus": True}
+    with pytest.raises(ValueError):
+        sp.SpeakerControl.set_amp_plus(Ctl(), "yes")

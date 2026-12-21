@@ -39,7 +39,7 @@ from urllib.parse import parse_qs, quote, urljoin, urlparse
 
 import numpy as np
 
-from sleepradiopi.audio import pcm
+from sleepradiopi.audio import compressor, pcm
 
 log = logging.getLogger(__name__)
 
@@ -502,9 +502,9 @@ class Leveller:
     (audio/compressor.py), which puts it on in floating point with its limiter."""
 
     def __init__(self, target: float = pcm.LOUDNESS_TARGET_RMS, tau_s: float = 8.0,
-                 lo: float = 0.25, hi: float = 2.0, amp_plus: bool = False) -> None:
+                 lo: float = 0.25, hi: float = 2.0, amp_plus: bool | None = False) -> None:
         self.target, self.tau_s, self.lo, self.hi = target, tau_s, lo, hi
-        self.top = max(hi, AMP_PLUS_HI) if amp_plus else hi
+        self.amp_plus = amp_plus      # True / False, or None: the radio's setting now (audio/compressor.py AMP_PLUS)
         self.mean_sq: float | None = None
         self.gain = 1.0
         self.extra = 1.0              # the gain over `hi` (Amp+), for the Evener
@@ -533,7 +533,8 @@ class Leveller:
         return pcm.apply_gain(block, min(self.gain, self.hi))
 
     def _want(self) -> float:
-        return float(np.clip(self.target / math.sqrt(self.mean_sq), self.lo, self.top))
+        top = max(self.hi, AMP_PLUS_HI) if compressor.amp_plus(self.amp_plus) else self.hi
+        return float(np.clip(self.target / math.sqrt(self.mean_sq), self.lo, top))
 
 
 # --- one station playing -------------------------------------------------------------------

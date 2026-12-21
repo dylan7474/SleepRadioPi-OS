@@ -106,7 +106,8 @@ def validate(preset) -> dict | None:
     A preset that plays something may carry "sound": the name of the EQ sound it gets
     (a ready-made one or one saved on the page); without it the kind of audio decides.
     A station, podcast or book may carry "evenness" ("off" | "gentle" | "strong"; without it, the radio's setting) and
-    "amp_plus" (true: a quiet stream may be lifted up to +12 dB, with a limiter), for while it plays."""
+    "amp_plus" (true / false: Amp+, a quiet stream lifted up to +12 dB with a limiter; without it, the radio's
+    setting), for while it plays."""
     out = _validate(preset)
     if out is not None and out["kind"] in LOUD_KINDS:
         even = preset.get("evenness")
@@ -115,10 +116,10 @@ def validate(preset) -> dict | None:
                 raise ValueError("a button's evenness is off, gentle or strong")
             out["evenness"] = even
         amp = preset.get("amp_plus")
-        if amp is not None and not isinstance(amp, bool):
-            raise ValueError("a button's amp_plus is true or false")
-        if amp:
-            out["amp_plus"] = True
+        if amp is not None:
+            if not isinstance(amp, bool):
+                raise ValueError("a button's amp_plus is true or false")
+            out["amp_plus"] = amp
     if out is not None and out["kind"] in SOUND_KINDS:
         sound = preset.get("sound")
         if sound is not None:
@@ -132,7 +133,7 @@ def validate(preset) -> dict | None:
 
 def loudness(preset: dict) -> dict | None:
     """A button's own loudness, for Station.tune (None: the radio's setting)."""
-    loud = {k: preset[k] for k in ("evenness", "amp_plus") if preset.get(k)}
+    loud = {k: preset[k] for k in ("evenness", "amp_plus") if preset.get(k) is not None}
     return loud or None
 
 

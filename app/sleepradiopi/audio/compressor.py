@@ -31,6 +31,7 @@ PRESETS = {                  # target dBFS, ratio, attack ms, release ms, most l
     "limit": (-21.0, 1.0, 10.0, 1000.0, 0.0, -50.0),     # (ratio 1: no compression, only the limiter -- Amp+ with "off")
 }
 MODE = "off"
+AMP_PLUS = False             # the setting (stream_amp_plus): Amp+ for streams whose button doesn't say
 
 
 def mode(value) -> str:
@@ -92,15 +93,24 @@ class Compressor:
         return np.clip(x * np.minimum(ramp, cap)[:n, None], -1.0, 1.0)                           # first sample: a burst never clips)
 
 
+def amp_plus(own: bool | None) -> bool:
+    """Amp+ on or off now: the button's, else the radio's setting."""
+    return AMP_PLUS if own is None else own
+
+
 class Evener:
     """One stream's: int16 blocks in and out, as its button's mode says, else MODE now (a fresh compressor when it
     changes). With Amp+ the limiter is always on, and `extra` (a gain, 1.0 or more) is put on before it."""
 
-    def __init__(self, mode: str | None = None, amp_plus: bool = False) -> None:
+    def __init__(self, mode: str | None = None, amp_plus: bool | None = None) -> None:
         self.own = mode               # the button's mode (None: the radio's, MODE)
-        self.amp_plus = amp_plus
+        self.own_amp = amp_plus       # the button's Amp+ (None: the radio's, AMP_PLUS)
         self.mode = "off"
         self.comp: Compressor | None = None
+
+    @property
+    def amp_plus(self) -> bool:
+        return amp_plus(self.own_amp)
 
     def process(self, block: np.ndarray, extra: float = 1.0) -> np.ndarray:
         want = self.own or MODE

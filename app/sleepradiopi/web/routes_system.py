@@ -243,6 +243,8 @@ def build(ctx):
                 speaker.set_highpass(settings["speaker_highpass_hz"])
             if "stream_evenness" in settings:
                 speaker.set_evenness(settings["stream_evenness"], save=False)
+            if "stream_amp_plus" in settings:
+                speaker.set_amp_plus(settings["stream_amp_plus"], save=False)
             if volume is not None:
                 if volume != speaker.volume:
                     changed.add("volume")

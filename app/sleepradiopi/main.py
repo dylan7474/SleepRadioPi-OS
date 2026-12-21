@@ -762,6 +762,7 @@ def main() -> None:
     room_mod.LEVEL = settings.room_level
     from sleepradiopi.audio import compressor as compressor_mod
     compressor_mod.MODE = settings.stream_evenness if settings.stream_evenness in compressor_mod.MODES else "off"
+    compressor_mod.AMP_PLUS = settings.stream_amp_plus is True
     from sleepradiopi.audio import denoise as denoise_mod
     try:
         denoise_mod.LEVEL = denoise_mod.clean_level(settings.noise_reduction)
