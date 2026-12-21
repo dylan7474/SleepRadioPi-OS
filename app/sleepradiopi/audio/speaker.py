@@ -12,6 +12,7 @@ ends after the station's grace period, and the next press starts a new one.
 from __future__ import annotations
 
 import fcntl
+import glob
 import json
 import logging
 import subprocess
@@ -48,9 +49,10 @@ SHOW_STALL_S = 0.25          # the show hasn't written for this long (a book see
 LOW_WATER_S = 0.3            # kept awake: silence goes in only when the card holds less than this (a real stall);
                              # (0.15 under-ran -- a click on a MAX98357A -- now and then on a busy Zero 2 W, 2026-12-21)
                              # a stream's ordinary bursts leave it far fuller (its buffer is ALSA_BUFFER_US)
-PAUSED_LEAD_S = 0.25         # kept awake and paused: only this much silence queued ahead, so a click
+PAUSED_LEAD_S = 0.15         # kept awake and paused: only this much silence queued ahead, so a click
                              # (the knob's switch) is heard this soon after, not behind the whole buffer
-CLICK_EARLY_S = 0.02         # the amp on this much before a paused clip reaches the speaker
+APLAY_HELD_S = 0.13          # aplay reads a whole period (buffer / 4 = 125 ms) before passing it on
+CARD_STATUS = "/proc/asound/card*/pcm*p/sub*/status"   # the card's real queue ("delay", in frames)
 STUCK_S = 120.0              # the card won't open for this long: on_stuck() (the radio restarts)
 DB_PER_STEP = 0.5            # volume 100 = full scale, 0 = silent
 F_SETPIPE_SZ = 1031          # fcntl.F_SETPIPE_SZ (Linux), missing from older Pythons
@@ -82,6 +84,7 @@ class SpeakerOutput:
                  eq: Equalizer | None = None, amp=None, keep_awake: bool = False) -> None:
         self.keep_awake = keep_awake     # the card stays open once opened, silence while nothing plays (setting amp_keep_awake)
         self._amp_on = True              # (kept awake: whether the amp pin is up, so it's written only on a change)
+        self.card_status = CARD_STATUS if command is None else None   # (a test's stand-in has no card)
         self._clip_heard_at = 0.0        # when the last clip's end reaches the speaker (the amp off after it)
         self._fed_until = 0.0            # time.monotonic() when what's been written to the card runs out
         self.amp = amp                   # an ampmute.AmpMute: the amp's MUTE pin, low while the card is closed
@@ -183,11 +186,7 @@ class SpeakerOutput:
             if sounding != self._amp_on:
                 self._amp_on = sounding
                 now = time.monotonic()
-                if sounding and clip and not self._show_on and not layer:
-                    # a click while paused: on as it reaches the speaker, not over the show's last
-                    # moments still in the card (muted at the pause)
-                    self.amp.at(True, self._fed_until - CLICK_EARLY_S)
-                elif not sounding and self._clip_heard_at > now:
+                if not sounding and self._clip_heard_at > now:
                     self.amp.at(False, self._clip_heard_at)      # (the clip written, but not yet heard)
                 else:
                     (self.amp.unmute_now if sounding else self.amp.mute)()
@@ -195,6 +194,33 @@ class SpeakerOutput:
                 and (self._pump is None or not self._pump.is_alive()):   # (kept awake: it also fills a show's gaps)
             self._pump = threading.Thread(target=self._pump_run, name="noise", daemon=True)
             self._pump.start()
+
+    def _queued_s(self) -> float:
+        """How long until what's been written so far is heard: the card's own queue (its "delay")
+        plus what's still in the pipe. The estimate from write times (_fed_until) ran a quarter of
+        a second short on Phonette (aplay holds a period back), which muted the amp before the
+        switch's off click came out. No card to read (a test): the estimate."""
+        est = max(0.0, self._fed_until - time.monotonic())
+        if self.card_status is None or self._proc is None:
+            return est
+        delay = None
+        for f in glob.glob(self.card_status):
+            try:
+                with open(f) as fh:
+                    for line in fh:
+                        if line.startswith("delay"):
+                            delay = int(line.split(":")[1])
+            except (OSError, ValueError):
+                pass
+        if delay is None:
+            return est
+        pending = 0
+        try:
+            import termios
+            pending = int.from_bytes(fcntl.ioctl(self._proc.stdin, termios.FIONREAD, b"\0" * 4), "little")
+        except (OSError, ValueError, AttributeError):
+            pass
+        return (max(0, delay) + pending // (2 * pcm.CHANNELS)) / pcm.SAMPLE_RATE
 
     def _pump_run(self) -> None:
         while True:
@@ -208,7 +234,7 @@ class SpeakerOutput:
                 stalled = not self._show_on or time.monotonic() - self._show_at > SHOW_STALL_S
                 dry = self._fed_until - time.monotonic() < LOW_WATER_S
                 shallow = not self._show_on and not clip and self.noise is None and self.hiss is None \
-                    and self._fed_until - time.monotonic() > PAUSED_LEAD_S
+                    and self._queued_s() > PAUSED_LEAD_S
             if shallow:                      # (paused, kept awake: a little silence queued, not the whole
                 time.sleep(0.02)             # buffer, so a click comes out soon after it's asked for)
                 continue
@@ -287,7 +313,8 @@ class SpeakerOutput:
                     with self._lock:
                         if self.test is test:
                             self.test = None
-                            self._clip_heard_at = max(self._fed_until, time.monotonic()) + n / pcm.SAMPLE_RATE + 0.05
+                            self._clip_heard_at = time.monotonic() + self._queued_s() + n / pcm.SAMPLE_RATE \
+                                + APLAY_HELD_S + 0.05   # (late is harmless: a moment of quiet with the amp on)
                             if self.keep_awake:
                                 self._sync()     # (a clip over while paused: the amp muted again -- idle, it buzzes)
                     if self.eq is not None:
