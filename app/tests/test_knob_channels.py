@@ -1,9 +1,8 @@
-"""The knob twisted left, right, left (not pressed): tuning mode, a dial over all the radio's
-stations (io/channels.py)."""
+"""Tuning mode on a "Knob only: tuning" radio: a press makes the knob a dial over all the
+radio's stations (io/channels.py); and the volume's zero is off (audio/speaker.py)."""
 from __future__ import annotations
 
 import json
-import random
 from types import SimpleNamespace
 
 import numpy as np
@@ -13,7 +12,7 @@ from sleepradiopi.config import backup
 from sleepradiopi.config.settings import load
 from sleepradiopi.io import channels as ch
 from sleepradiopi.io.announce import beep, pip
-from sleepradiopi.io.channels import KnobChannels, find_gesture, speak_name, spoken_names
+from sleepradiopi.io.channels import KnobChannels, speak_name, spoken_names
 from sleepradiopi.io.knob import Knob
 
 from test_presets import RP, Control, _presets
@@ -53,11 +52,10 @@ class Timers:
 
 class Speaker(Control):
     """The speaker control: a volume the knob turns, the hiss, and the setting."""
-    def __init__(self, mode="spoken"):
+    def __init__(self):
         super().__init__()
         self.speaker = SimpleNamespace(volume=40, hiss=False)
         self.speaker.set_hiss = lambda on: setattr(self.speaker, "hiss", on)
-        self.knob_channels = mode
         self.paused = False
         self.audio = []
 
@@ -80,21 +78,19 @@ class Names:
     def want(self, texts): self.wanted = list(texts)
 
 
-def _setup(tmp_path, mode="spoken", stations=STATIONS, names=None):
+def _setup(tmp_path, tuner=True, stations=STATIONS, names=None):
     st, _, conf, p = _presets(tmp_path, [RP])
-    ctl = Speaker(mode)
+    ctl = Speaker()
     p.control = ctl
     clock = Clock()
     k = KnobChannels(ctl, p, stations=lambda: [dict(s) for s in stations], names=names, clock=clock,
-                     timer=Timers(), watch=False)
+                     timer=Timers(), watch=False, tuner=tuner)
     return st, ctl, p, k, clock
 
 
-def _twist(k, clock, legs=(-4, 4, -4), gap=0.08):
-    for leg in legs:
-        for _ in range(abs(leg)):
-            k.turn(1 if leg > 0 else -1)
-            clock.go(gap)
+def _twist(k, clock):
+    """In to tuning mode: the press (it was a twist while it was tried)."""
+    k.press()
 
 
 def _dial(k, clock, stations, per=ch.CLICKS_PER_STATION):
@@ -114,69 +110,20 @@ def _url(st):
 
 # --- the twist ---------------------------------------------------------------------------
 
-def test_the_twist_is_found_only_when_meant():
-    t = 0.0
-    ev = []
-    def add(d, n, gap=0.08, vol=40):
-        nonlocal t
-        for _ in range(n):
-            ev.append((t, d, vol)); t += gap
-    add(-1, 4); add(1, 4); add(-1, 4)
-    assert find_gesture(ev, t) == 40                          # left 4, right 4, left 4, quickly
-    ev.clear(); t = 0
-    add(-1, 1); add(1, 1); add(-1, 1)                           # fine-tuning the volume: a click each way
-    assert find_gesture(ev, t) is None
-    ev.clear(); t = 0
-    add(-1, 3); add(1, 3); add(-1, 3)                           # still too few
-    assert find_gesture(ev, t) is None
-    ev.clear(); t = 0
-    add(-1, 4, gap=0.5); add(1, 4, gap=0.5); add(-1, 4, gap=0.5)   # too slow (6 s)
-    assert find_gesture(ev, t) is None
-    ev.clear(); t = 0
-    add(1, 4); add(-1, 4); add(1, 4)                            # right-left-right: not it
-    assert find_gesture(ev, t) is None
-    ev.clear(); t = 0
-    add(-1, 25); add(1, 4); add(-1, 4)                          # a long turn down, then back up and down
-    assert find_gesture(ev, t) is None
-    ev.clear(); t = 0
-    add(-1, 4, gap=0.15); t += 0.8; add(1, 4, gap=0.15); add(-1, 4, gap=0.15)   # slack: a stop of 0.8 s
-    assert find_gesture(ev, t) is not None
-    ev.clear(); t = 0
-    add(-1, 12, gap=0.3); t += 1.2                              # turned down slowly, a stop, then the twist
-    add(-1, 4); add(1, 4); add(-1, 4)
-    assert find_gesture(ev, t) is not None
-
-
-def test_ordinary_volume_turning_never_tunes(tmp_path):
-    """3000 random volume turns: never tuning mode (the rate over many more: the next test)."""
+def test_turns_are_the_volume_and_a_press_tunes_only_on_a_tuner_playing(tmp_path):
     st, ctl, p, k, clock = _setup(tmp_path)
-    rnd = random.Random(7)
-    for _ in range(3000):
-        n = rnd.choice((1, 1, 1, 2, 2, 3, 5, 8))
-        d = rnd.choice((-1, 1))
-        if rnd.random() < 0.15:                                  # a nudge back the other way
-            d = -d
-        for _ in range(n):
-            k.turn(d)
-            clock.go(rnd.choice((0.05, 0.12, 0.3)))
-        clock.go(rnd.choice((0.3, 0.7, 2.0, 10.0)))
-        assert not k.active
-    assert ctl.audio == [] and _url(st) is None
-
-
-def test_accidental_twists_are_rare():
-    """20000 random volume turns (1 to 8 clicks, either way, quick or slow, short or long
-    stops): the twist found by chance at most twice (measured: once; 15 with 3 clicks a way)."""
-    rnd, t, ev, hits = random.Random(7), 0.0, [], 0
-    for _ in range(20000):
-        n, d = rnd.choice((1, 1, 1, 2, 2, 3, 5, 8)), rnd.choice((-1, 1))
-        for _ in range(n):
-            ev.append((t, d, 40)); t += rnd.choice((0.05, 0.12, 0.3))
-            ev = [e for e in ev if t - e[0] <= ch.GESTURE_WINDOW_S * 2]
-            if find_gesture(ev, t) is not None:
-                hits, ev = hits + 1, []
-        t += rnd.choice((0.3, 0.7, 2.0, 10.0))
-    assert hits <= 2
+    for c in (-1,) * 4 + (1,) * 4 + (-1,) * 4:                 # (the old twist: just the volume now)
+        k.turn(c)
+    assert not k.active and ctl.speaker.volume == 32 and ctl.audio == []
+    ctl.paused = True
+    k.press()                                                  # paused: a press plays
+    assert not k.active and ctl.calls == ["toggle"]
+    ctl.paused = False
+    k.press()
+    assert k.active
+    st, ctl, p, k, clock = _setup(tmp_path / "simple", tuner=False)
+    k.press()                                                  # any other style: pause / play
+    assert not k.active and ctl.calls == ["toggle"]
 
 
 # --- the dial ----------------------------------------------------------------------------
@@ -260,7 +207,7 @@ def test_a_press_leaves_wherever_it_is(tmp_path):
     k.turn(1)
     assert ctl.speaker.volume == 42                            # the volume again
     k.press()
-    assert ctl.calls[-1] == "toggle"                           # and a press pauses as ever
+    assert k.active and "toggle" not in ctl.calls              # and a press tunes again
 
 
 def test_a_press_straight_away_leaves_with_nothing_changed(tmp_path):
@@ -277,8 +224,9 @@ def test_paused_while_hissing_stops_the_hiss(tmp_path):
     _twist(k, clock); clock.go(0.5)
     _dial(k, clock, 1)
     k.press()                                                  # out, BritCom tuning, hissing
-    k.press()                                                  # pause
-    assert ctl.calls[-1] == "toggle" and not ctl.speaker.hiss
+    ctl.paused = True                                          # the knob to zero: off
+    k.heard()
+    assert not ctl.speaker.hiss
 
 
 def test_the_hiss_gives_up_waiting(tmp_path):
@@ -340,15 +288,15 @@ def test_a_station_that_never_sounds_never_ends_it(tmp_path):
 
 def test_paused_it_stays_tuning(tmp_path):
     st, ctl, p, k, clock = _setup(tmp_path)
-    ctl.paused = True
     _twist(k, clock)
+    ctl.paused = True
     for _ in range(20):
         clock.go(6); k.tick()
     assert k.active
 
 
-def test_twisted_in_by_chance_it_sorts_itself_out(tmp_path):
-    """Twisted in and the knob left alone, what's on playing: back to the volume after 5 s."""
+def test_pressed_in_and_left_alone_it_sorts_itself_out(tmp_path):
+    """Pressed in and the knob left alone, what's on playing: back to the volume after 5 s."""
     st, ctl, p, k, clock = _setup(tmp_path)
     p.press(0)
     st.radio_playing = True
@@ -392,12 +340,6 @@ def test_turning_back_counts_from_there(tmp_path):
     assert k._on == 1                                          # (never 2 the same way)
 
 
-def test_the_twists_own_flick_running_on_is_not_the_dial(tmp_path):
-    st, ctl, p, k, clock = _setup(tmp_path)
-    _twist(k, clock, legs=(-4, 4, -9))
-    assert k.active and k._on is None and k._acc == 0
-
-
 def test_names_are_said_at_once_or_a_tick(tmp_path):
     """(The name's said the moment the dial lands; tuning waits for it.)"""
     made = np.ones((480, pcm.CHANNELS), np.int16)
@@ -422,26 +364,18 @@ def test_speak_name_shortens_long_names_only():
     assert spoken_names([{"name": "Jazz FM (UK)"}, {"name": "Jazz FM (US)"}]) == ["Jazz FM (UK)", "Jazz FM (US)"]
 
 
-def test_no_stations_just_says_so(tmp_path):
+def test_no_stations_a_press_is_pause_play(tmp_path):
     st, ctl, p, k, clock = _setup(tmp_path, stations=[])
     _twist(k, clock)
-    assert not k.active and ctl.clips == ["Knob"] and ctl.speaker.volume == 40
+    assert not k.active and ctl.calls == ["toggle"] and ctl.speaker.volume == 40
 
 
-def test_off_is_off_and_the_old_names_mean_on(tmp_path):
-    st, ctl, p, k, clock = _setup(tmp_path, mode="off")
-    _twist(k, clock)
-    assert not k.active and ctl.clips == [] and ctl.speaker.volume == 40 - 2 * 4
-    for old in ("ticks", "numbers"):
-        assert KnobChannels(SimpleNamespace(knob_channels=old), None).mode == "spoken"
-
-
-def test_bake_only_when_on(tmp_path):
+def test_names_made_only_on_a_tuner(tmp_path):
     names = Names()
-    st, ctl, p, k, clock = _setup(tmp_path, mode="off", names=names)
+    st, ctl, p, k, clock = _setup(tmp_path, tuner=False, names=names)
     k.bake()
     assert names.wanted == []
-    ctl.knob_channels = "spoken"
+    k.tuner = True
     k.bake()
     assert len(names.wanted) == 4
 
@@ -462,15 +396,18 @@ def test_wired_to_the_knob_pressed_turns_still_seek(tmp_path):
         knob.on_turn(c)
     knob.on_release()
     assert held and not k.active and ctl.speaker.volume == 40 and ctl.calls == []
+    knob.on_press(); knob.on_release()
+    assert k.active                                            # a plain press: tuning
 
 
-def test_the_setting_is_kept_checked_and_synced(tmp_path):
-    from sleepradiopi import sync
+def test_the_style_is_kept_and_checked_and_the_old_setting_ignored(tmp_path):
+    from sleepradiopi.web.routes_system import HARDWARE
     conf = tmp_path / "config.json"
-    conf.write_text(json.dumps({"knob_channels": "spoken", "knob_channels_press": "choose"}))   # (an old one: ignored)
-    assert load(conf).knob_channels == "spoken"
-    assert "knob_channels" in sync.RADIO_OWN
-    assert backup.CHOICES["knob_channels"] == set(ch.MODES) | set(ch.OLD)
+    conf.write_text(json.dumps({"hardware": "tuner", "knob_channels": "spoken"}))   # (the old setting: ignored)
+    st = load(conf)
+    assert st.hardware == "tuner" and not hasattr(st, "knob_channels")
+    assert backup.CHOICES["hardware"] == set(HARDWARE) == {"box", "cathedral", "knob", "tuner"}
+    assert "hardware" in backup.LOCAL
 
 
 def test_the_speakers_hiss_silences_the_programme_and_goes_away(tmp_path):
@@ -512,13 +449,54 @@ def test_the_watcher_thread_does_it_by_itself(tmp_path, monkeypatch):
     st, _, conf, p = _presets(tmp_path, [RP])
     ctl = Speaker()
     p.control = ctl
-    k = KnobChannels(ctl, p, stations=lambda: [dict(s) for s in STATIONS])
+    k = KnobChannels(ctl, p, stations=lambda: [dict(s) for s in STATIONS], tuner=True)
     p.press(0)
     st.radio_playing = True
-    for c in (-1,) * 4 + (1,) * 4 + (-1,) * 4:
-        k.turn(c); _time.sleep(0.02)
+    k.press()
     assert k.active
     end = _time.monotonic() + 3
     while k.active and _time.monotonic() < end:
         _time.sleep(0.05)
     assert not k.active
+
+
+# --- the volume's zero is off ------------------------------------------------------------
+
+def _control(tmp_path):
+    from test_speaker_and_knob import _speaker
+    from sleepradiopi.audio.speaker import SpeakerControl
+    spk, _ = _speaker(tmp_path)
+    ctl = SpeakerControl(spk, lambda: None, lambda: None, state_file=tmp_path / "speaker.json", default_volume=40)
+    ctl.play()
+    return ctl, spk
+
+def test_turned_to_zero_it_pauses_and_up_from_zero_it_plays(tmp_path, monkeypatch):
+    ctl, sp = _control(tmp_path)
+    ctl.knob_mode = "fine"
+    ctl.set_volume(2)
+    ctl.knob(-1)
+    assert sp.volume == 1 and not ctl.paused
+    ctl.knob(-1)
+    assert sp.volume == 0 and ctl.paused                       # off
+    ctl.knob(-1)
+    assert sp.volume == 0 and ctl.paused
+    ctl.knob(1)
+    assert sp.volume == 1 and not ctl.paused                   # on again
+
+
+def test_a_quick_spin_down_stops_at_one_and_zero_isnt_saved(tmp_path):
+    ctl, sp = _control(tmp_path)
+    ctl.knob_mode = "coarse"                                   # 5 a click
+    ctl.set_volume(12)
+    ctl.knob(-1); ctl.knob(-1)
+    assert sp.volume == 2
+    ctl.knob(-1)
+    assert sp.volume == 1 and not ctl.paused                   # (not straight to 0)
+    ctl.knob(-1)
+    assert sp.volume == 0 and ctl.paused
+    ctl.save_now()
+    assert json.loads(ctl.state_file.read_text())["volume"] == 1   # switched on again: not silent
+    ctl.paused = True
+    ctl.set_volume(0)                                          # the page's slider to 0: just quiet
+    ctl.save_now()
+    assert ctl.paused

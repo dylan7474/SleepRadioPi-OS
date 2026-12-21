@@ -213,14 +213,16 @@ Actions, Sleep timer and Radio folders open:
   3-second and a 15-second hold, but a listener who presses and holds the
   knob a lot set them off by chance. A 3-second hold does only what's put
   on it (below); empty, it's just a press.
-- **Tuning, with just the knob** (Settings → Speakers → Tuning; off until
-  you switch it on). **Twist it left, right, left without pressing** (a
-  quick flick of 4 or so clicks each way) and the knob becomes a tuning
-  dial over all the radio's stations, like an old radio's: 2 clicks a
-  station, each said by name, a faint hiss between them, and the station
-  you stop on tunes by itself. Once it has played 5 seconds with the knob
-  left alone, the knob is the volume again (a soft tick); a press does
-  that at once. Turning the volume never sets it off by chance.
+- **The volume's zero is off**, like an old radio's switch: turn the
+  knob right down and it pauses, turn it up and it plays.
+- **Tuning, with just the knob** (a radio set to the *Knob only: tuning*
+  style: Settings → The radio → This radio). **Press the knob** while it
+  plays and it becomes a tuning dial over all the radio's stations, like
+  an old radio's: 2 clicks a station, each said by name, a faint hiss
+  between them, and the station you stop on tunes by itself. Once it has
+  played 5 seconds with the knob left alone, the knob is the volume again
+  (a soft tick); a press does that at once. The other styles (Buttons,
+  Selector, Knob only: simple) keep the press as pause / play.
 - **Four preset buttons** (optional), like a car radio's: each plays what
   it holds — Sleep Radio, an artist or list, an internet station, an album
   straight through, a single track (then the radio pauses) — or does something: say the time, read the news now,

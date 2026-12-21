@@ -26,6 +26,7 @@ from sleepradiopi.web.common import IDLE_CLOSE_S, MAX_SETTINGS_BYTES, RESTART_EN
 from sleepradiopi.web import server as server_mod          # (read at call time: tests patch these there)
 
 log = logging.getLogger("sleepradiopi.web.server")
+HARDWARE = ("box", "cathedral", "knob", "tuner")   # the radio's style (config/settings.py hardware)
 
 
 def build(ctx):
@@ -220,8 +221,6 @@ def build(ctx):
             station.scheduler.set_quiet(settings["programme_mode"])
         if "knob_mode" in changed and speaker is not None:
             speaker.set_knob_mode(settings["knob_mode"])
-        if "knob_channels" in changed and speaker is not None:
-            speaker.set_knob_channels(settings["knob_channels"])
         if "messages" in changed:
             station.set_messages(settings["messages"])
         if changed & set(presets_mod.SLOTS) and presets is not None:
@@ -309,15 +308,15 @@ def build(ctx):
                 "can_restart": bool(os.environ.get(RESTART_ENV))}
 
     def _set_identity(self) -> None:
-        """POST /api/identity {"hardware": "box" | "cathedral", "station_name": "..." | ""}:
+        """POST /api/identity {"hardware": "box" | "cathedral" | "knob" | "tuner", "station_name": "..." | ""}:
         which radio this is, and its name (empty: the hardware's own). Saved; the
         station restarts to take it up."""
         try:
             body = self._body()
             hw = body.get("hardware", "box")
             name = body.get("station_name") or None
-            if hw not in ("box", "cathedral"):
-                raise ValueError("hardware is box or cathedral")
+            if hw not in HARDWARE:
+                raise ValueError(f"hardware is one of {', '.join(HARDWARE)}")
             if name is not None and (not isinstance(name, str) or len(name.strip()) > 40):
                 raise ValueError("a name is up to 40 characters")
         except (ValueError, TypeError, AttributeError) as e:

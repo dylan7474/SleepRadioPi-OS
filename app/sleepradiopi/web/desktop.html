@@ -6110,8 +6110,7 @@ const UI = {
         help("More volume than the knob gives: everything the speaker plays (stations, your music, podcasts, books, the DJ, the noise) about +6 dB louder, with a limiter so loud moments are held down instead of distorting. With Even out the volume on too, the quiet stretches come up as well. A station, podcast or book button can have its own (the Buttons window).")),
       grp("How the knob turns", srow("Knob", seg([["auto", "Automatic"], ["fine", "Fine"], ["normal", "Normal"], ["coarse", "Coarse"]], sp.knob_mode, v => act(() => api("/api/speaker", { knob_mode: v })))),
         help("Automatic: a slow turn moves a step a click, a quick spin bigger steps. Fine 1, Normal 2, Coarse 5."),
-        srow("Tuning", seg([["off", "Off"], ["spoken", "On"]], (sp.knob_channels || "off") === "off" ? "off" : "spoken", v => act(() => api("/api/speaker", { knob_channels: v })))),
-        help("Twist the knob left, right, left (4 or more clicks each way, within 3 seconds, not pressed) and it becomes a tuning dial over all the radio's stations instead of the volume (the volume the twist moved is put back): 2 clicks a station, right down the Radio list, left back up — like an old radio: turning off a station silences it, with a faint hiss until the next one sounds. Each station is said by name straight away, then tuned by itself once its name's over (keep turning and it's skipped, so a slow one never holds you up). It stops at the ends of the list with a low beep. Once the station you're on has played 5 seconds with the knob left alone, the knob is the volume again by itself (a soft tick) — or press it to go back straight away (a pip). The names are made in the DJ's voice in the minute or two after it's switched on (a tick stands in until then).")),
+        help("Turned right down to zero, the radio is off (paused), like an old radio's volume switch; turned up from zero, it plays again. (The last click before zero is always a single step, so a quick spin can't switch it off by chance.)")),
       grp("The radio's speakers",
         srow("Speakers", seg([[false, "Stereo"], [true, "Mono"]], sp.mono, v => act(() => api("/api/speaker", { mono: v })))),
         srow("Preset", seg(Object.keys(EQ_PRESETS).map(n => [n, n]), eqPresetNow(sp.eq), n => act(() => api("/api/speaker", { eq: eqPresetBands(n) })))),
@@ -6327,7 +6326,8 @@ const UI = {
       const pw = el("input", { type: "password", placeholder: auth.protected ? "A new password" : "Choose a password", id: "radio-pw" });
       return [
         grp("This radio", srow("Name", name, sbtn("Save", () => ask(`Call the radio “${name.value || id.default_names[id.hardware]}”? It restarts to take the new name up, and its address becomes ${hostFor(name.value, id.default_host)}.local.`, "Rename and restart", () => act(() => api("/api/identity", { hardware: id.hardware, station_name: name.value.trim() }))), "primary")),
-          srow("Case", seg([["box", "Box"], ["cathedral", "Cathedral"]], id.hardware, v => ask(`Set this radio up as the ${v}? It restarts.`, "Change and restart", () => act(() => api("/api/identity", { hardware: v, station_name: id.station_name }))))),
+          srow("Style", seg(STYLES, id.hardware, v => ask(`Set this radio up as “${STYLE_NAME[v]}”? It restarts.`, "Change and restart", () => act(() => api("/api/identity", { hardware: v, station_name: id.station_name }))))),
+          help("What the radio has to work with, and so what its knob's press does. Buttons: preset buttons, a press pauses. Selector: the Phonosphere's 6-way selector. Knob only, simple: a press pauses or plays. Knob only, tuning: a press makes the knob a tuning dial over all the radio's stations, like an old radio's — 2 clicks a station, each said by name, a faint hiss between them, and the one you stop on tunes by itself; it's the volume again once the station has played 5 seconds with the knob left alone, or at another press. On every style, the volume turned down to zero is off (paused), and turned up from zero plays."),
           help(`The name is what the DJ says, what the pages are called and the radio's address on your network: this one is ${id.host}.local. A radio with no name of its own is ${id.default_host}.local, so name each one if you have several.`)),
         rep ? grp("Your station",
           srow("Callsign", call, sbtn("Keep", () => act(async () => { const r = await api("/api/rooms/callsign", { callsign: call.value }); toast(r.callsign ? `Your callsign is ${r.callsign}.` : "The callsign is cleared."); }), "primary")),
@@ -7427,17 +7427,18 @@ const UI = {
 // each setting's one-line summary, under its name in the window's header
 // "v1.0.4-107-g8d88d15-dirty" (a build between releases) -> "1.0.4, build 107"; "v1.0.4" -> "1.0.4"
 const niceVersion = v => { const m = /^v?(\d+(?:\.\d+)*)(?:-(\d+)-g[0-9a-f]+)?/.exec(v || ""); return m ? m[1] + (m[2] ? `, build ${m[2]}` : "") : v || "unknown"; };
+const STYLES = [["box", "Buttons"], ["cathedral", "Selector"], ["knob", "Knob only: simple"], ["tuner", "Knob only: tuning"]];
+const STYLE_NAME = Object.fromEntries(STYLES);
 const SUMS = {
   log: d => d.exists ? "What the radio has logged since it started: in its memory, so nothing is written to the card" : "This isn't the radio's own system: there is no log file here",
   speakers: sp => [sp.mono ? "Mono" : "Stereo", `EQ ${eqWords(sp.eq).toLowerCase()}`, sp.highpass_hz ? `low cut ${sp.highpass_hz} Hz` : "no low cut",
-                   `knob ${({ auto: "automatic", fine: "fine", normal: "normal", coarse: "coarse" })[sp.knob_mode] || sp.knob_mode}`,
-                   ...((sp.knob_channels || "off") !== "off" ? ["twist to tune"] : [])].join(" · "),
+                   `knob ${({ auto: "automatic", fine: "fine", normal: "normal", coarse: "coarse" })[sp.knob_mode] || sp.knob_mode}`].join(" · "),
   dj: d => d.dj_on ? [VOICE(d.voice), ({ maximum: "talks every song", chatty: "chatty", balanced: "balanced", minimal: "talks rarely" })[d.chattiness], d.news_enabled ? "the news on the hour" : "no news",
                       d.jingle_every ? `a jingle every ${d.jingle_every}` : "no jingles"].join(" · ") : "Off: music only, no speech",
   noise: n => n.on ? `${n.kinds[n.kind]?.label || n.kind} noise · balance ${n.mix}` : "Off",
   voices: v => `${VOICE(v.current)} · ${v.voices.length} installed`,
   wifi: w => wifiNow(w),
-  identity: ({ id, auth, status }) => [id.name, id.hardware === "cathedral" ? "cathedral case" : "box case", auth.protected ? "password on" : "no password", status.stream ? "browser listening on" : ""].filter(Boolean).join(" · "),
+  identity: ({ id, auth, status }) => [id.name, STYLE_NAME[id.hardware] || id.hardware, auth.protected ? "password on" : "no password", status.stream ? "browser listening on" : ""].filter(Boolean).join(" · "),
   buttons: b => b.buttons.map((x, i) => `${i + 1} ${x.label}${x.steps?.length > 1 ? ` +${x.steps.length - 1}` : ""}`).join(" · ") + (b.bank ? ` · ${b.bank} set` : ""),
   updates: u => u.available ? `${niceVersion(u.version)} · an update is ready` : niceVersion(u.version),
   backup: () => "Your settings, in a file you keep",

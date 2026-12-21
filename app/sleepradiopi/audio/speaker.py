@@ -416,13 +416,11 @@ class SpeakerControl:
                  leave: Callable[[], None], state_file: Path | None = None,
                  default_volume: int = 30, config_file: Path | None = None,
                  noise: tuple[bool, str, int] = (False, "pink", 50),
-                 knob_mode: str = "auto", knob_step: int = 2, knob_channels: str = "off") -> None:
+                 knob_mode: str = "auto", knob_step: int = 2) -> None:
         self.speaker = speaker
         self.knob_mode = knob_mode if knob_mode in KNOB_MODES else "auto"
         self.knob_step = max(1, int(knob_step))
-        from sleepradiopi.io import channels as _ch
-        knob_channels = _ch.OLD.get(knob_channels, knob_channels)
-        self.knob_channels = knob_channels if knob_channels in _ch.MODES else "off"     # io/channels.py
+        self.before_zero: int | None = None   # the volume before the knob took it to zero (the radio "off")
         self._knob_last = (0.0, 0)       # (when, direction) of the last click
         self.eq_slots = list(DEFAULT_SLOTS)   # the four buttons in EQ mode (main sets it from the settings)
         # The sound by what's playing (main sets these from the settings): a sound picked by hand holds
@@ -461,13 +459,17 @@ class SpeakerControl:
 
     def _load(self, default: int) -> int:
         try:
-            return max(0, min(100, int(json.loads(self.state_file.read_text())["volume"])))
+            vol = max(0, min(100, int(json.loads(self.state_file.read_text())["volume"])))
+            return vol or default            # (zero is "off": switched on, it isn't silent)
         except (AttributeError, OSError, ValueError, KeyError, TypeError):
             return default
 
     def _save(self) -> None:
         if self.state_file is not None:
-            write_atomic(self.state_file, json.dumps({"volume": self.speaker.volume}))
+            vol = self.speaker.volume
+            if vol == 0 and self.before_zero:   # turned "off" at the knob: switched on, it comes back as it was
+                vol = self.before_zero
+            write_atomic(self.state_file, json.dumps({"volume": vol}))
 
     def save_now(self) -> None:
         """Save the volume straight away, e.g. before a shutdown."""
@@ -758,7 +760,12 @@ class SpeakerControl:
 
     def knob(self, clicks: int, now: float | None = None) -> None:
         """The knob turned: fine, normal or coarse steps, or (auto) by how fast it's
-        turned -- a slow turn a step a click, a quick spin bigger ones."""
+        turned -- a slow turn a step a click, a quick spin bigger ones.
+
+        Zero is "off", like an old radio's volume knob with its switch: turned down to
+        it, the radio pauses; turned up from it, it plays (however it was paused). A
+        turn down never jumps straight to zero -- it stops at 1 first -- so a quick spin
+        can't switch it off by chance."""
         if not clicks:
             return
         now = time.monotonic() if now is None else now
@@ -770,7 +777,22 @@ class SpeakerControl:
         else:
             per = {"fine": 1, "normal": self.knob_step, "coarse": 5}[self.knob_mode]
         self._knob_last = (now, direction)
-        self.step(clicks * per)
+        before = self.speaker.volume
+        if clicks < 0 and before > 1 and before + clicks * per < 1:
+            self.set_volume(1)                   # (to 1 first: one more click is "off")
+        else:
+            self.step(clicks * per)
+        after = self.speaker.volume
+        if after == 0 and before > 0:
+            self.before_zero = before
+            if not self.paused:
+                log.info("speaker: the knob turned to zero: paused")
+                self.pause()
+        elif before == 0 and after > 0:
+            self.before_zero = None
+            if self.paused:
+                log.info("speaker: the knob turned up from zero: playing")
+                self.play()
 
     def set_knob_mode(self, mode: str) -> None:
         if mode not in KNOB_MODES:
@@ -778,21 +800,6 @@ class SpeakerControl:
         self.knob_mode = mode
         self._save_setting("knob_mode", mode)
         log.info("speaker: knob %s", mode)
-
-    def set_knob_channels(self, mode: str) -> None:
-        """Tuning mode (io/channels.py): the knob's left-right-left twist makes it a tuning
-        dial over the radio's stations -- "off" or "spoken" (on)."""
-        from sleepradiopi.io import channels as _ch
-        mode = _ch.OLD.get(mode, mode)
-        if mode not in _ch.MODES:
-            raise ValueError(f"knob_channels is one of {', '.join(_ch.MODES)}")
-        if mode != self.knob_channels:
-            self.knob_channels = mode
-            self._save_setting("knob_channels", mode)
-        log.info("speaker: knob tuning mode %s", self.knob_channels)
-        hook = getattr(self, "on_knob_channels", None)      # (main: the dial's names made at once)
-        if hook is not None:
-            hook()
 
     @property
     def paused(self) -> bool:
@@ -925,7 +932,7 @@ class SpeakerControl:
     def status(self) -> dict:
         from sleepradiopi.audio import compressor
         status = {"volume": self.speaker.volume, "playing": not self.paused, "knob_mode": self.knob_mode,
-                  "knob_channels": self.knob_channels, "evenness": compressor.MODE,
+                  "evenness": compressor.MODE,
                   "amp_plus": compressor.AMP_PLUS,
                   "mono": self.speaker.mono, "sleep_min": None, "sleep_left_s": None, "slept": self.slept,
                   "noise": {"on": self.speaker.noise is not None, "kind": self.noise_kind,

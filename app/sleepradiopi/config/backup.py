@@ -51,12 +51,12 @@ LIVE = {"dj_hooks_own", "dj_hooks_changes", "speaker_mono", "speaker_eq", "speak
         "broadcast_jingle_enabled", "broadcast_jingle_every", "news_enabled", "startup_sound", "web_stream",
         "broadcast_announcer_speed", "news_speed", "ebook_speed", "ebook_voice", "ebook_pace", "ebook_pause", "radio_stations", "buttons", "noise_on", "noise_kind", "noise_mix",
         "podcasts", "messages", "buttons_night", "buttons_bank", "buttons_auto", "broadcast_dj",
-        "glow_day", "glow_night", "glow_timer", "meter_trim_db", "playlists", "knob_mode", "knob_channels", "programmes", "programme_mode",
+        "glow_day", "glow_night", "glow_timer", "meter_trim_db", "playlists", "knob_mode", "programmes", "programme_mode",
         "knob_long", "power_on", "speaker_sounds", "eq_slots", "eq_by_type", "eq_auto", "ondemand_keep"}
 
 CHOICES = {
     "buttons_bank": {"day", "night"},
-    "hardware": {"box", "cathedral"},
+    "hardware": {"box", "cathedral", "knob", "tuner"},
     "broadcast_voice": {None, "stock", "personal"},
     "news_voice": {"same", "stock", "personal"},
     "ebook_voice": {"stock", "personal", "flite-awb", "flite-rms", "flite-slt"},
@@ -64,7 +64,6 @@ CHOICES = {
     "broadcast_chattiness": {c.ident for c in Chattiness},
     "noise_kind": {"white", "pink", "brown", "deep", "blue", "violet", "ambient"},
     "knob_mode": {"auto", "fine", "normal", "coarse"},
-    "knob_channels": {"off", "spoken", "numbers", "ticks"},     # io/channels.py MODES (+ OLD: names it had while tried)
     "stream_evenness": {"off", "gentle", "strong"},
 }
 RANGES = {

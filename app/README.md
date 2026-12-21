@@ -77,28 +77,32 @@ and with no network, and is set up from its web page. See
   and once its network is up (about 10 seconds) it says how to join.
   Turning on past a way's 5 clicks is fine; one stray click back is let
   off, more starts it again, and so does letting go. Turning while held
-  never changes the volume. **Tuning mode** (off unless set: Settings →
-  Speakers → Tuning; `io/channels.py`): **twist it left, right, left, not
-  pressed** (4 to 10 clicks each way, inside 3 seconds; a stop of up to a
-  second is fine -- turning the volume all but never does it) and the knob
-  is a tuning dial over **all the radio's stations** (the Radio list,
+  never changes the volume. **The volume's zero is off**, like an old radio's
+  volume switch (every radio): turned right down to 0 it pauses, turned up
+  from 0 it plays (the last click before 0 is always a single step, so a
+  quick spin can't switch it off by chance; switched on at the plug, it
+  comes back at the volume it had before 0, never silent). The page's
+  slider to 0 is just quiet. **Tuning mode** (the *Knob only: tuning*
+  style, below; `io/channels.py`): **a press while it plays** makes the
+  knob a tuning dial over **all the radio's stations** (the Radio list,
   receivers too, in its order), starting from the one playing, **like an
-  old radio**: the volume the twist moved goes back, a rising beep, then
-  **2 clicks a station**, right down the list, left back up. Turning off
+  old radio**: a rising beep, then **2 clicks a station**, right down the
+  list, left back up (paused, a press plays). Turning off
   a station silences it at once and **a faint hiss** plays until the next
   one's sound comes (`SpeakerOutput.set_hiss`: the programme and the noise
   layer muted, nothing saved). Each station is **said by name at once** --
   made ahead in the DJ's voice but brisker, and shortened for saying
   ("BritCom 3", not the whole of "BritCom 3 - British Comedy Radio
   (Pumpkin FM OTRN)"); a tick until they're made, a minute or two after
-  it's switched on -- and **tuned by itself half a second after its
+  it's set up -- and **tuned by itself half a second after its
   name**, unless you've turned on (so spinning past only says names, and
   a slow or broken station is just turned past). It stops at the ends with
   a low beep. **It goes back to the volume by itself** once the station
   it's on has been heard for 5 seconds with the knob left alone (a soft
   tick; any click starts that wait again, and a station that never sounds
   never ends it -- turn past it), or **at a press**, wherever the dial is
-  (a pip). Nothing is written to the
+  (a pip). (It was first entered by a left-right-left twist; the zero
+  freed the press.) Nothing is written to the
   card but the names' sound files. **Hold it for 3 seconds** and it does what's
   on *Hold the knob* (below); empty, it's just a press (pause or play,
   when it's let go). None of this is a long hold
@@ -317,8 +321,11 @@ There are two ways:
 
 The same software runs the box radio and the cathedral radio (the
 [Phonosphere](https://github.com/dylan7474/Phonosphere), private for now);
-`hardware` in the settings says which, and the "This radio" card on the page
-sets it (Settings → The radio → This radio). The name the DJ says, the page shows and the set-up Wi-Fi uses comes
+`hardware` in the settings says which -- the radio's **style**: *Buttons*
+(`box`), *Selector* (`cathedral`, the Phonosphere), *Knob only: simple*
+(`knob`: a press pauses) or *Knob only: tuning* (`tuner`: a press is
+tuning mode) -- and the "This radio" card on the page sets it (Settings →
+The radio → This radio → Style). The name the DJ says, the page shows and the set-up Wi-Fi uses comes
 from one place (`config/brand.py`): `station_name`, or the hardware's own.
 Recorded jingles are just files, so swap in ones that say the new name.
 
@@ -340,7 +347,7 @@ Most of these are set from the web page; the rest are in the config file.
 
 | Key | Default | |
 |---|---|---|
-| `hardware` | `"box"` | Which radio this is: `"box"` (four buttons) or `"cathedral"` (the Phonosphere: six-way selector, back button, VU needle and grille light). See *Two radios*. |
+| `hardware` | `"box"` | The radio's style: `"box"` (Buttons: four preset buttons), `"cathedral"` (Selector: the Phonosphere's six-way selector, back button, VU needle and grille light), `"knob"` (Knob only: simple -- a press pauses) or `"tuner"` (Knob only: tuning -- a press is tuning mode). On all of them the knob turned to 0 pauses. See *Two radios*. |
 | `station_name` | `null` | The radio's name as the DJ says it and the page shows it; `null` = the hardware's own ("Sleep Radio", "Phonosphere"). A named radio is called that on the network too ("Carisbrooke" → `carisbrooke.local`); with `null` it's `sleepradiopi.local`. |
 | `grille_light` | `false` | A box radio has a grille light on GPIO13 (the cathedral always does). *Settings → Speakers* turns it on. |
 | `glow_timer` | `0` | Minutes the grille light stays on (up to 720), `0` = as long as the radio plays. |
@@ -359,7 +366,6 @@ Most of these are set from the web page; the rest are in the config file.
 | `speaker_highpass_hz` | `0` | Low cut for the speaker (~140 with the case's bass port); 0 = off. |
 | `stream_evenness` | `"off"` | Even out the volume of stations, podcasts, audiobooks and receivers: `off`, `gentle` or `strong` (`audio/compressor.py`: after `radio.Leveller`, a two-sided compressor around -21 dBFS, ratio 2 or 4, at most +9 or +15 dB of lift fading out towards a floor of -50 or -55 dBFS, attack 20/10 ms, release 1.5/1 s, gain every 256 samples ramped, a -1 dBFS limiter from each step's first sample; read every block, so a change is heard at once; ~6% of a core on a Zero 2 W). Not the music library (levelled per song), the DJ or rooms. |
 | `knob_step` | `2` | Volume steps per click (1 dB) in the knob's Normal mode. |
-| `knob_channels` | `"off"` | The knob twisted left-right-left (not pressed) is a tuning dial over the radio's stations, like an old radio (a hiss between them), each said by name and tuned once you stop on it, 2 clicks a station; a press goes back to the volume: `off` or `spoken` (on; `numbers` and `ticks`, its names while it was tried, are read as it). Settings → Speakers → Tuning. `io/channels.py`. |
 | `knob_mode` | `"auto"` | The volume knob: `auto` (a slow turn a step a click, a quick spin 2, 3 or 5 a click), `fine` (1), `normal` (`knob_step`) or `coarse` (5). Settings → Speakers → Knob. |
 | `programmes` | `[]` | Running orders the radio plays by itself (see *Programmes*) |
 | `playlists` | `[]` | `[{"name": "Sunday", "tracks": [["music" \| "ondemand", "path/in/it.mp3"], ...]}]` (see *Playlists*) |
@@ -2377,10 +2383,10 @@ everything but the page itself and the login needs the session cookie
 | `GET /api/health` | The "something's wrong" light (`health.py`): `{"level": "ok" \| "warn" \| "bad", "issues": [{"key", "level", "short", "says"}]}` |
 | `GET /api/status` | What's on air, next, history, the library, the voice, the speaker (volume, playing, mono, EQ, low cut, sleep timer, test sound), artist/list playing |
 | `GET /api/spectrum` | The frequency display: `{"hz": [31.5 … 16000], "db": [...], "live": bool, "power_dips": n | null}`, the 28 third-octave bands of what the speaker is fed (after the EQ and low cut, before the volume, mono) in dB against a full-scale sine. The radio only keeps the samples for 5 s after each ask (audio/spectrum.py). |
-| `POST /api/speaker` | Any of `{"volume": 0-100}`, `{"step": n}`, `{"knob_mode": "auto" \| "fine" \| "normal" \| "coarse"}`, `{"knob_channels": "off" \| "spoken"}` (the knob's tuning twist), `{"pause": true \| false \| "toggle"}`, `{"sleep": minutes}` (0 = off), `{"mono": bool}`, `{"noise": true \| false \| "toggle", "noise_kind": "pink", "noise_mix": 0-100}`, `{"eq": {"bass": dB, ...}}`, `{"eq_slots": [name \| null, x4]}` (the sound each button picks in EQ mode), `{"eq_auto": bool, "eq_by_type": {"music" \| "radio" \| "audiobook" \| "ebook" \| "podcast": name \| null}}` (the sound each kind of audio gets), `{"highpass": Hz}`, `{"evenness": "off" \| "gentle" \| "strong"}`, `{"test": "bass" \| "sweep" \| "pink" \| "left" \| "right" \| "sides" \| "phase" \| "tune" \| "stop"}` (a radio that was paused is paused again when the test ends or is stopped); `"steady"` is pink noise that goes through the EQ (the phone app's usable bass and treble), and `{"test": "tone", "hz": 20-20000, "db": -90..0}` plays three short beeps (its hearing check). Add `"save": false` to hear an EQ, low cut or mono change without saving it (the phone app's speaker tuning tries sounds this way). |
+| `POST /api/speaker` | Any of `{"volume": 0-100}`, `{"step": n}`, `{"knob_mode": "auto" \| "fine" \| "normal" \| "coarse"}`, `{"pause": true \| false \| "toggle"}`, `{"sleep": minutes}` (0 = off), `{"mono": bool}`, `{"noise": true \| false \| "toggle", "noise_kind": "pink", "noise_mix": 0-100}`, `{"eq": {"bass": dB, ...}}`, `{"eq_slots": [name \| null, x4]}` (the sound each button picks in EQ mode), `{"eq_auto": bool, "eq_by_type": {"music" \| "radio" \| "audiobook" \| "ebook" \| "podcast": name \| null}}` (the sound each kind of audio gets), `{"highpass": Hz}`, `{"evenness": "off" \| "gentle" \| "strong"}`, `{"test": "bass" \| "sweep" \| "pink" \| "left" \| "right" \| "sides" \| "phase" \| "tune" \| "stop"}` (a radio that was paused is paused again when the test ends or is stopped); `"steady"` is pink noise that goes through the EQ (the phone app's usable bass and treble), and `{"test": "tone", "hz": 20-20000, "db": -90..0}` plays three short beeps (its hearing check). Add `"save": false` to hear an EQ, low cut or mono change without saving it (the phone app's speaker tuning tries sounds this way). |
 | `POST /api/stream` | `{"enabled": bool}` — listening in a browser on/off (saved as `web_stream`) |
 | `POST /api/knob` | `{"press": "short" \| "long" \| "service"}` — the knob's switch; `service` opens the service menu (then `/api/buttons/press` answers it; `GET /api/buttons` has its `service` state); `{"press": "turn", "clicks": n}`: pressed and turned |
-| `GET` / `POST /api/identity` | `{"hardware", "station_name"}` — which radio this is and its name; a POST saves and restarts the station |
+| `GET` / `POST /api/identity` | `{"hardware": "box" \| "cathedral" \| "knob" \| "tuner", "station_name"}` — the radio's style and its name; a POST saves and restarts the station |
 | `GET` / `POST /api/lamps` | The grille light and needle: `{"glow_day", "glow_night", "meter_trim_db", "glow_timer", "light", "meter", "needle", "glow"}` (the last two: is the PWM there) / any of the first five, saved |
 | `POST /api/lamps/sweep` | The needle up to full scale and back over 4 s, to set the meter's trimmer |
 | `POST /api/skip` | Skip what's on air (track, link, jingle or bulletin) |

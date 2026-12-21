@@ -72,8 +72,10 @@ class Settings:
     glow_day: int = 60                    # the grille light, % (the day set of presets)...
     glow_night: int = 15                  # ...and the night set
     meter_trim_db: float = 0.0            # the VU needle: + reads higher
-    hardware: str = "box"                 # "box": 4 preset buttons; "cathedral": the Phonosphere -- a 6-way
-                                          # rotary selector, a back button, a VU needle and a grille light
+    hardware: str = "box"                 # the radio's style: "box": preset buttons; "cathedral" (Selector): the
+                                          # Phonosphere -- a 6-way rotary selector, a back button, a VU needle and a
+                                          # grille light; "knob": the knob only, a press pauses; "tuner": the knob
+                                          # only, a press is tuning mode (io/channels.py). All: the knob to 0 pauses
     buttons: list = field(default_factory=list)   # the preset buttons (io/presets.py); null = empty (the day set)
     buttons_night: list = field(default_factory=list)   # ...the night set
     buttons_bank: str = "day"             # the set in use: "day" or "night"
@@ -133,8 +135,6 @@ class Settings:
     knob_step: int = 2                # volume change per click of the knob ("normal")
     programme_mode: bool = False      # silent unless a programme is on (an alarm clock): see broadcast/programmes.py
     knob_mode: str = "auto"           # auto (slow = fine, fast = big steps), fine (1), normal (knob_step), coarse (5)
-    knob_channels: str = "off"        # the knob twisted left-right-left (not pressed): a tuning dial over the radio's
-                                      # stations, each said by name (io/channels.py) -- "spoken" (on) or "off"
     gpio_pin_mapping: dict = field(default_factory=dict)
     lcd_panel_type: str | None = None
 

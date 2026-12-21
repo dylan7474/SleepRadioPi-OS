@@ -819,8 +819,7 @@ def main() -> None:
             state_file=Path.home() / ".local" / "state" / "sleepradiopi" / "speaker.json",
             default_volume=settings.speaker_volume, config_file=args.config,
             noise=(settings.noise_on, settings.noise_kind, settings.noise_mix),
-            knob_mode=settings.knob_mode, knob_step=settings.knob_step,
-            knob_channels=settings.knob_channels)
+            knob_mode=settings.knob_mode, knob_step=settings.knob_step)
         try:
             control.eq_slots = validate_slots(settings.eq_slots)      # the buttons in EQ mode
         except ValueError as e:                                       # a hand-edited config: keep the defaults
@@ -912,8 +911,8 @@ def main() -> None:
                                Path.home() / ".cache" / "sleepradiopi" / "dial",
                                key=lambda: f"{station.dj_voice}|{channels_mod.BRISK}|{station.announcer_volume}",
                                ready=on_air)
-        channels = channels_mod.KnobChannels(control, presets, stations=_dial_stations, names=dial_names)
-        control.on_knob_channels = channels.bake     # switched on from the page: the names made at once
+        channels = channels_mod.KnobChannels(control, presets, stations=_dial_stations, names=dial_names,
+                                             tuner=settings.hardware == "tuner")
         channels.bake()
         knob = Knob(channels.turn, channels.press,
                     devices=Path(os.environ.get("SLEEPRADIOPI_INPUT_DIR", "/dev/input")),
