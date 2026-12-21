@@ -15,12 +15,16 @@ def test_an_underrun_is_summed_up_from_the_moment_before():
     diag.note("http", "GET /api/status", 410)
     diag.note("http", "GET /api/dial", 12)
     diag.note("fill")
+    diag.note("read", ms=530)
+    diag.note("make", ms=560)
+    diag.note("out", ms=90)
     s = diag.underrun("underrun!!! (at least 144.198 ms long)", now=t + 0.1)
+    assert s["read_longest_ms"] == 530 and s["make_longest_ms"] == 560 and s["out_longest_ms"] == 90
     assert s["show_biggest_gap_ms"] == 640 and s["queued_lowest_s"] == 0.05 and s["fills"] >= 1
     assert s["page_slowest"][0] == {"what": "GET /api/status", "ms": 410}
     assert diag.underruns()[-1] is s
     line = diag.describe(s)
-    assert "640 ms" in line and "GET /api/status 410 ms" in line
+    assert "640 ms" in line and "GET /api/status 410 ms" in line and "longest file read 530 ms" in line
 
 
 def test_old_notes_are_left_out_and_only_the_last_few_kept():
@@ -70,3 +74,15 @@ def test_the_page_lists_them_and_times_its_own_requests(tmp_path):
         assert any(e[1] == "http" and e[2] == "GET /api/diag/underruns" for e in list(diag._events))
     finally:
         httpd.shutdown()
+
+
+def test_a_files_reads_are_timed(tmp_path):
+    """pcm.decode notes how long each wait on ffmpeg took (the card + the decoding)."""
+    from sleepradiopi.audio import pcm
+    import subprocess
+    wav = tmp_path / "a.wav"
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=440:d=0.5",
+                    "-ar", "44100", "-ac", "2", str(wav)], check=True)
+    before = sum(1 for e in list(diag._events) if e[1] == "read")
+    blocks = list(pcm.decode(wav))
+    assert blocks and sum(1 for e in list(diag._events) if e[1] == "read") > before

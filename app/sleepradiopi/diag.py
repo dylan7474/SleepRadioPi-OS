@@ -8,7 +8,10 @@ and kept for GET /api/diag/underruns (the last KEEP of them). 2026-12-21.
 
 The notes: "show" (the programme handed the speaker a block: the gap since
 the one before, and how much the card had queued), "fill" (the speaker filled
-a stall with silence), "http" (a page request: what, and how long it took).
+a stall with silence), "http" (a page request: what, and how long it took),
+and the programme's own stages: "read" (waiting on ffmpeg for a file's next
+block: the card and the decoding), "make" (from one block handed on to the
+next: the read plus the sound work) and "out" (handing a block on).
 """
 
 from __future__ import annotations
@@ -36,6 +39,8 @@ def underrun(message: str, now: float | None = None) -> dict:
     https = sorted((e for e in recent if e[1] == "http"), key=lambda e: -e[3])
     gap = max(shows, key=lambda e: e[3], default=None)
     queued = [e[4] for e in shows if e[4] is not None]
+    def most(kind):
+        return round(max((e[3] for e in recent if e[1] == kind), default=0)) or None
     try:
         load = round(os.getloadavg()[0], 2)
     except OSError:
@@ -48,6 +53,9 @@ def underrun(message: str, now: float | None = None) -> dict:
         "show_biggest_gap_ago_s": round(now - gap[0], 2) if gap else None,
         "queued_lowest_s": round(min(queued), 3) if queued else None,
         "fills": sum(1 for e in recent if e[1] == "fill"),
+        "read_longest_ms": most("read"),
+        "make_longest_ms": most("make"),
+        "out_longest_ms": most("out"),
         "page_requests": len(https),
         "page_slowest": [{"what": e[2], "ms": round(e[3])} for e in https[:3]],
         "load": load,
@@ -62,7 +70,9 @@ def describe(s: dict) -> str:
     gap = "none" if s["show_biggest_gap_ms"] is None else \
         f"{s['show_biggest_gap_ms']} ms, {s['show_biggest_gap_ago_s']} s before"
     return (f"the {WINDOW_S:g} s before: programme writes {s['show_writes']} (biggest gap {gap}; "
-            f"least queued {s['queued_lowest_s']} s), silence fills {s['fills']}, "
+            f"least queued {s['queued_lowest_s']} s), longest file read {s.get('read_longest_ms')} ms, "
+            f"longest making a block {s.get('make_longest_ms')} ms, longest handing one on {s.get('out_longest_ms')} ms, "
+            f"silence fills {s['fills']}, "
             f"page requests {s['page_requests']} (slowest: {slow}), load {s['load']}")
 
 

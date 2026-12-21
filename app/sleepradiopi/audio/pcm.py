@@ -16,6 +16,7 @@ import logging
 import os
 import subprocess
 import threading
+import time
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -211,9 +212,15 @@ def decode(path: Path, start_ms: int = 0, end_ms: int = 0) -> Iterator[np.ndarra
     cmd += ["-i", str(path), "-vn", "-ac", str(CHANNELS), "-ar", str(SAMPLE_RATE), "-f", "s16le", "-"]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
+        from sleepradiopi import diag
         chunk = CHUNK_FRAMES * BYTES_PER_FRAME
         pending = b""
-        while data := proc.stdout.read(chunk):
+        while True:
+            t0 = time.monotonic()
+            data = proc.stdout.read(chunk)
+            diag.note("read", ms=(time.monotonic() - t0) * 1000)   # (waiting on ffmpeg: the card + the decoding)
+            if not data:
+                break
             pending += data
             usable = len(pending) - len(pending) % BYTES_PER_FRAME
             if usable:

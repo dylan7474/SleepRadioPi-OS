@@ -281,7 +281,8 @@ a stacking header between the Pi and the amp.
 - **Clicks and buzzes, explained** (`diag.py`): an underrun (the card ran dry,
   which this amp clicks or buzzes on) is logged with what happened in the
   1.5 s before it: the programme's writes (the biggest gap, the least queued),
-  the silence filled in, the page's requests (the slowest) and the load. The
+  the programme's own stages (the longest file read, making a block, handing
+  it on), the silence filled in, the page's requests (the slowest) and the load. The
   last 20 are at `GET /api/diag/underruns`. In memory only: nothing is
   written to the card, and a restart clears them.
 

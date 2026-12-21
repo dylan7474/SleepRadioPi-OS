@@ -1019,10 +1019,17 @@ class Station:
     # --- output -----------------------------------------------------------------------
 
     def _write(self, block: np.ndarray) -> None:
+        from sleepradiopi import diag
+        t0 = time.monotonic()
+        last = getattr(self, "_diag_done", None)
+        if last is not None:
+            diag.note("make", ms=(t0 - last) * 1000)    # (since the last block went: reading it + the sound work)
         monitor = self.monitor                       # (rooms heard over whatever's playing: playback/monitor.py)
         if monitor is not None:
             block = monitor.mix(block, getattr(self.radio_stream, "url", None))
         self.output.write(block)
+        self._diag_done = time.monotonic()
+        diag.note("out", ms=(self._diag_done - t0) * 1000)   # (handing it on: the speaker, and the stream if listened to)
 
     def _await(self, fut: Future, limit_s: float = SPEECH_WAIT_S, skip_for: OnAir | None = None):
         """Wait for background work while keeping the stream fed with silence, so a slow
