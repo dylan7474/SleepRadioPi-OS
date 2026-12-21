@@ -89,7 +89,7 @@ and with no network, and is set up from its web page. See
   inside 3 seconds; the volume it moved goes back, and on again if it went
   to 0) -- makes the knob a tuning dial over **all the radio's stations** (the Radio list,
   receivers too, in its order), starting from the one playing, **like an
-  old radio**: a rising beep, then **2 clicks a station**, right down the
+  old radio**: a rising beep, then **a click a station**, right down the
   list, left back up (paused, a press plays). Turning off
   a station silences it at once and **a faint hiss** plays until the next
   one's sound comes (`SpeakerOutput.set_hiss`: the programme and the noise
@@ -110,8 +110,11 @@ and with no network, and is set up from its web page. See
   albums, playlists, themes) in the order you want to tune them, drag one
   along to move it, drag it off to take it away, click one to tune to it
   and give it its own sound, Even out and Amp+ like a button. The red
-  needle follows the real knob. "The knob tunes: The dial / All stations"
-  (empty, it's all the stations). (It was first entered by the twist alone; the zero freed
+  needle follows the real knob; ⤢ pops it out big, with zoom. Like the
+  buttons it has **a day set and a night set**: the radio's Day / Night
+  keys show (and "Use it now" / the timetable switch) both; an empty night
+  dial uses the day's. "The knob tunes: The dial / All stations" (an empty
+  dial: all the stations). (It was first entered by the twist alone; the zero freed
   the press.) Nothing is written to the
   card but the names' sound files. **Hold it for 3 seconds** and it does what's
   on *Hold the knob* (below); empty, it's just a press (pause or play,
@@ -358,6 +361,7 @@ Most of these are set from the web page; the rest are in the config file.
 | Key | Default | |
 |---|---|---|
 | `dial` | `[]` | The tuning dial: what a tuner's knob tunes over, in order -- presets of anything that plays (not actions), each with its own `sound`, `evenness`, `amp_plus` like a button; up to 60. Shared with a paired radio only if "The tuning dial" is ticked (Other radios). `io/channels.py`. |
+| `dial_night` | `[]` | The night dial: used with the night buttons (empty: the day's `dial`). |
 | `dial_tunes` | `"dial"` | What the knob tunes over: `dial` (the dial; empty, all the stations) or `all` (the Radio list). Each radio's own. |
 | `hardware` | `"box"` | The radio's style: `"box"` (Buttons: four preset buttons), `"cathedral"` (Selector: the Phonosphere's six-way selector, back button, VU needle and grille light), `"knob"` (Knob only: simple -- a press pauses) or `"tuner"` (Knob only: tuning -- a press is tuning mode). On all of them the knob turned to 0 pauses. See *Two radios*. |
 | `station_name` | `null` | The radio's name as the DJ says it and the page shows it; `null` = the hardware's own ("Sleep Radio", "Phonosphere"). A named radio is called that on the network too ("Carisbrooke" → `carisbrooke.local`); with `null` it's `sleepradiopi.local`. |
@@ -2398,7 +2402,7 @@ everything but the page itself and the login needs the session cookie
 | `POST /api/speaker` | Any of `{"volume": 0-100}`, `{"step": n}`, `{"knob_mode": "auto" \| "fine" \| "normal" \| "coarse"}`, `{"pause": true \| false \| "toggle"}`, `{"sleep": minutes}` (0 = off), `{"mono": bool}`, `{"noise": true \| false \| "toggle", "noise_kind": "pink", "noise_mix": 0-100}`, `{"eq": {"bass": dB, ...}}`, `{"eq_slots": [name \| null, x4]}` (the sound each button picks in EQ mode), `{"eq_auto": bool, "eq_by_type": {"music" \| "radio" \| "audiobook" \| "ebook" \| "podcast": name \| null}}` (the sound each kind of audio gets), `{"highpass": Hz}`, `{"evenness": "off" \| "gentle" \| "strong"}`, `{"test": "bass" \| "sweep" \| "pink" \| "left" \| "right" \| "sides" \| "phase" \| "tune" \| "stop"}` (a radio that was paused is paused again when the test ends or is stopped); `"steady"` is pink noise that goes through the EQ (the phone app's usable bass and treble), and `{"test": "tone", "hz": 20-20000, "db": -90..0}` plays three short beeps (its hearing check). Add `"save": false` to hear an EQ, low cut or mono change without saving it (the phone app's speaker tuning tries sounds this way). |
 | `POST /api/stream` | `{"enabled": bool}` — listening in a browser on/off (saved as `web_stream`) |
 | `POST /api/knob` | `{"press": "short" \| "long" \| "service"}` — the knob's switch; `service` opens the service menu (then `/api/buttons/press` answers it; `GET /api/buttons` has its `service` state); `{"press": "turn", "clicks": n}`: pressed and turned |
-| `GET` / `POST /api/dial` | The tuning dial: `{"dial": [...], "tunes", "using", "playing", "tuner", "knob"}`; POST `{"dial": [presets, in order]}` (the whole list: dropped on, moved, taken off), `{"tunes": "dial" \| "all"}`, `{"play": i}` (tune to its i-th now). `/api/status` has `"dial": {"tuning", "on", "n", "playing"}` (the needle) |
+| `GET` / `POST /api/dial` | The tuning dial: `{"dial": [...], "tunes", "using", "playing", "tuner", "knob"}`; `"sets": {"day", "night"}`, `"bank"`, `"in_use"`; POST `{"dial": [presets, in order], "bank": "day" \| "night"}` (that set's whole list: dropped on, moved, taken off), `{"tunes": "dial" \| "all"}`, `{"play": i}` (tune to its i-th now). `/api/status` has `"dial": {"tuning", "on", "n", "playing"}` (the needle) |
 | `GET` / `POST /api/identity` | `{"hardware": "box" \| "cathedral" \| "knob" \| "tuner", "station_name"}` — the radio's style and its name; a POST saves and restarts the station |
 | `GET` / `POST /api/lamps` | The grille light and needle: `{"glow_day", "glow_night", "meter_trim_db", "glow_timer", "light", "meter", "needle", "glow"}` (the last two: is the PWM there) / any of the first five, saved |
 | `POST /api/lamps/sweep` | The needle up to full scale and back over 4 s, to set the meter's trimmer |

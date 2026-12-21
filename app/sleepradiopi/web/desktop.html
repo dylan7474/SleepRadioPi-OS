@@ -1857,12 +1857,16 @@ function radioEl() {
   return r;
 }
 // ---- the tuning dial (io/channels.py): what a "Knob only: tuning" radio's knob tunes over, in order ----
-let DIAL = { dial: [], tunes: "dial", using: "all", playing: null, tuner: false, knob: null, loaded: false, sel: null };
+let DIAL = { dial: [], sets: { day: [], night: [] }, bank: "day", in_use: "day", tunes: "dial", using: "all", playing: null, tuner: false, knob: null, loaded: false, sel: null };
+// the dial has a day set and a night set, like the buttons: the one shown is the one the radio's Day / Night keys show
+const dialBank = () => (bStatus ? shownBank() : DIAL.bank) === "night" ? "night" : "day";
+const dialShown = () => { DIAL.dial = (DIAL.sets || {})[dialBank()] || []; return DIAL.dial; };
 async function loadDial() {
-  try { Object.assign(DIAL, await api("/api/dial"), { loaded: true }); } catch { DIAL.loaded = true; }
+  try { Object.assign(DIAL, await api("/api/dial"), { loaded: true }); dialShown(); } catch { DIAL.loaded = true; }
 }
 async function saveDial(body, said) {
-  try { Object.assign(DIAL, await api("/api/dial", body)); drawDesk(); if (said) toast(said); }
+  if ("dial" in body || "play" in body) body = { ...body, bank: dialBank() };
+  try { Object.assign(DIAL, await api("/api/dial", body)); dialShown(); drawDesk(); if (said) toast(said); }
   catch (e) { toast("Not changed: " + e.message + "."); }
 }
 const dialX = (i, n) => n <= 1 ? 50 : 7 + i * 86 / (n - 1);          // % along the scale
@@ -1878,6 +1882,7 @@ function dialAt(strip, clientX, n) {                                    // where
 }
 function dialNeedle() {                                                 // where the needle is: the knob tuning, or what's playing
   const k = S?.dial, n = DIAL.dial.length;
+  if (dialBank() !== DIAL.in_use) return null;          // (the other set: not what the knob's on)
   if (k?.tuning && DIAL.using === "dial" && k.on != null) return { i: k.on, live: true };
   const i = DIAL.using === "dial" ? k?.playing : null;
   return i != null && i < n ? { i, live: false } : null;
@@ -1894,6 +1899,7 @@ async function dialDrop(objs, target, ev) {
   await saveDial({ dial: list }, fresh.length === 1 ? `“${objs[0].title || fresh[0].name || "It"}” is on the dial.` : `${fresh.length} things are on the dial.`);
 }
 function dialBand() {
+  dialShown();
   const n = DIAL.dial.length, strip = dialStrip(false);
   const tunes = seg([["dial", "The dial"], ["all", "All stations"]], DIAL.tunes, v => saveDial({ tunes: v },
     v === "all" ? "The knob tunes over all the stations again." : n ? "The knob tunes over the dial." : "The knob tunes over the dial once it has stations on it."));
@@ -1911,6 +1917,7 @@ DIAL.zoom = Math.max(600, Math.min(1500, +DIAL.zoom || 960));
 const saveDialPop = () => { try { localStorage.setItem("srd.dialpop", JSON.stringify({ pop: !!DIAL.pop, zoom: DIAL.zoom, px: DIAL.px, py: DIAL.py })); } catch {} };
 function dialPopEl() {
   if (!DIAL.pop || !DIAL.tuner) return null;
+  dialShown();
   const d = $("desk"), w = DIAL.zoom, z = w / 960;
   const box = el("div", { className: "dialpop", id: "dialPop" });
   box.style.width = w + "px";
@@ -1918,7 +1925,16 @@ function dialPopEl() {
   box.style.top = Math.max(0, Math.min(d.clientHeight - 60, DIAL.py ?? 80)) + "px";
   const zoom = by => { DIAL.zoom = Math.max(600, Math.min(1500, DIAL.zoom + by)); saveDialPop(); drawDesk(); };
   const btn = (t, title, fn) => { const b = el("button", { type: "button", textContent: t, title }); b.onclick = fn; b.onpointerdown = e => e.stopPropagation(); return b; };
-  const head = el("div", { className: "dphead" }, el("b", { textContent: `The tuning dial · ${DIAL.using === "dial" ? "the knob tunes over these" : "the knob tunes over all the stations"}` }),
+  const banks = el("div", { className: "banks" });
+  for (const [b, label] of [["day", "☀ Day"], ["night", "☾ Night"]]) {
+    const k = el("button", { type: "button", textContent: label, title: `Show and set up the ${b} dial` });
+    k.setAttribute("aria-pressed", String(dialBank() === b));
+    k.onpointerdown = e => e.stopPropagation();
+    k.onclick = () => { viewBank = b === bStatus?.bank ? null : b; DIAL.sel = null; drawDesk(); };
+    banks.append(k);
+  }
+  const inUse = dialBank() === DIAL.in_use;
+  const head = el("div", { className: "dphead" }, el("b", { textContent: `The ${dialBank()} tuning dial · ${DIAL.using !== "dial" ? "the knob tunes over all the stations" : inUse ? "in use: the knob tunes over these" : "not in use now"}` }), banks,
     btn("−", "Smaller", () => zoom(-120)), el("span", { className: "zl", textContent: Math.round(z * 100) + "%" }), btn("+", "Bigger", () => zoom(120)),
     btn("×", "Close (Esc)", () => { DIAL.pop = false; saveDialPop(); drawDesk(); }));
   head.addEventListener("pointerdown", e => {
@@ -1942,12 +1958,12 @@ function dialStrip(big, width = 262) {
     title: "The tuning dial: what the knob tunes over. Drop stations, books, podcasts, albums… here · drag one along to move it · drag it off the dial to take it away · click one to tune to it" });
   strip.dataset.drop = "dial";
   const nums = big ? ["53", "55", "60", "65", "70", "80", "90", "100", "110", "120", "130", "140", "150", "160", "kHz"] : ["55", "60", "70", "80", "100", "120", "140", "160"];
-  strip.append(el("span", { className: "band", textContent: (DIAL.using === "dial" ? "DIAL" : "ALL") + (big ? " · MW" : "") }),
+  strip.append(el("span", { className: "band", textContent: (DIAL.using === "dial" ? "DIAL" : "ALL") + (dialBank() === "night" ? " ☾" : " ☀") + (big ? " · MW" : "") }),
     el("div", { className: "nums" }, ...nums.map(t => el("span", { textContent: t }))),
     el("div", { className: "line" }));
   if (!big) { const pb = el("button", { className: "pop", type: "button", textContent: "⤢", title: "Pop the dial out, bigger" });
     pb.onpointerdown = e => e.stopPropagation(); pb.onclick = () => { DIAL.pop = true; saveDialPop(); drawDesk(); }; strip.append(pb); }
-  if (!n) strip.append(el("div", { className: "empty", textContent: "Drop stations, books, podcasts… here", title: "In the order you want to tune them" }));
+  if (!n) strip.append(el("div", { className: "empty", textContent: dialBank() === "night" ? "The night dial: empty, so the day's is used · drop things here" : "Drop stations, books, podcasts… here", title: "In the order you want to tune them" }));
   DIAL.dial.forEach((p, i) => {
     const nm = p.label || p.name || p.title || "?";
     const m = el("span", { className: "mark " + (i % 2 ? "down" : "up") + (DIAL.sel === i ? " sel" : ""), textContent: nm.replace(/\s*\(.*?\)\s*/g, " ").split(" — ")[0].trim(), title: nm + (p.info ? " · " + p.info : "") });
@@ -2199,6 +2215,8 @@ let lastProg = "", lastSyncBusy = "null";
 async function poll() {
   try { S = await api("/api/status"); radioName = S.radio_name || radioName; updateRadio(); applyTheme(); } catch { return; }
   if (!DIAL.loaded && !DIAL.loading) { DIAL.loading = true; loadDial().then(() => { if (DIAL.tuner) drawDesk(); }); }
+  else if (DIAL.loaded && S.buttons_bank && S.buttons_bank !== DIAL.bank && !DIAL.reloading) {   // (day / night swapped: the dial with it)
+    DIAL.reloading = true; loadDial().then(() => { DIAL.reloading = false; if (DIAL.tuner) drawDesk(); }); }
   hearSync();
   const sb = JSON.stringify(S.sync_busy || null);     // (a sync or a copy starting, moving on or ending: the Other radios icon's badge)
   if (sb !== lastSyncBusy) { lastSyncBusy = sb; if (!dragging) drawDesk(); }
@@ -6552,7 +6570,7 @@ const UI = {
       return [
         grp("This radio", srow("Name", name, sbtn("Save", () => ask(`Call the radio “${name.value || id.default_names[id.hardware]}”? It restarts to take the new name up, and its address becomes ${hostFor(name.value, id.default_host)}.local.`, "Rename and restart", () => act(() => api("/api/identity", { hardware: id.hardware, station_name: name.value.trim() }))), "primary")),
           srow("Style", seg(STYLES, id.hardware, v => ask(`Set this radio up as “${STYLE_NAME[v]}”? It restarts.`, "Change and restart", () => act(() => api("/api/identity", { hardware: v, station_name: id.station_name }))))),
-          help("What the radio has to work with, and so what its knob's press does. Buttons: preset buttons, a press pauses. Selector: the Phonosphere's 6-way selector. Knob only, simple: a press pauses or plays. Knob only, tuning: a press — or twisting the knob left, right, left without pressing it (4 or so clicks each way) — makes the knob a tuning dial over all the radio's stations, like an old radio's — 2 clicks a station, each said by name, a faint hiss between them, and the one you stop on tunes by itself; it's the volume again once the station has played 5 seconds with the knob left alone, or at another press. On every style, the volume turned down to zero is off (paused), and turned up from zero plays, with the click of an old radio's switch."),
+          help("What the radio has to work with, and so what its knob's press does. Buttons: preset buttons, a press pauses. Selector: the Phonosphere's 6-way selector. Knob only, simple: a press pauses or plays. Knob only, tuning: a press — or twisting the knob left, right, left without pressing it (4 or so clicks each way) — makes the knob a tuning dial over all the radio's stations, like an old radio's — a click a station, each said by name, a faint hiss between them, and the one you stop on tunes by itself; it's the volume again once the station has played 5 seconds with the knob left alone, or at another press. On every style, the volume turned down to zero is off (paused), and turned up from zero plays, with the click of an old radio's switch."),
           help(`The name is what the DJ says, what the pages are called and the radio's address on your network: this one is ${id.host}.local. A radio with no name of its own is ${id.default_host}.local, so name each one if you have several.`)),
         rep ? grp("Your station",
           srow("Callsign", call, sbtn("Keep", () => act(async () => { const r = await api("/api/rooms/callsign", { callsign: call.value }); toast(r.callsign ? `Your callsign is ${r.callsign}.` : "The callsign is cleared."); }), "primary")),

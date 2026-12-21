@@ -220,7 +220,7 @@ Actions, Sleep timer and Radio folders open:
   style: Settings → The radio → This radio). **Press the knob** while it
   plays, or **twist it left, right, left** without pressing (handy when
   the press is awkward to reach), and it becomes a tuning dial over all the radio's stations, like
-  an old radio's: 2 clicks a station, each said by name, a faint hiss
+  an old radio's: a click a station, each said by name, a faint hiss
   between them, and the station you stop on tunes by itself. Once it has
   played 5 seconds with the knob left alone, the knob is the volume again
   (a soft tick); a press does that at once. The other styles (Buttons,
@@ -229,7 +229,9 @@ Actions, Sleep timer and Radio folders open:
   radio's tuning scale. Drop stations, audiobooks, podcasts, albums onto
   it in the order you want them, drag them along to reorder or off to
   take them away, and give each its own sound, like a button. Its red
-  needle follows the real knob. (Or tune over all the stations.)
+  needle follows the real knob, it pops out big to work on, and it has
+  a day set and a night set, like the buttons. (Or tune over all the
+  stations.)
 - **Four preset buttons** (optional), like a car radio's: each plays what
   it holds — Sleep Radio, an artist or list, an internet station, an album
   straight through, a single track (then the radio pauses) — or does something: say the time, read the news now,

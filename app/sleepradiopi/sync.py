@@ -189,7 +189,7 @@ RADIO_OWN = {"speaker_mono", "speaker_eq", "speaker_highpass_hz", "speaker_volum
              "lightning_when", "aircraft_off", "conditions_alerts",
              "background_url"}    # (the DJ's and the news's voice: each radio's choice; the packs themselves sync)
 COLLECTION_KEYS = {"radio_stations", "receiver_names", "profiles", "playlists", "programmes", "messages",
-                   "birthdays", "podcasts", "dj_hooks_own", "dj_hooks_changes", "dial"}
+                   "birthdays", "podcasts", "dj_hooks_own", "dj_hooks_changes", "dial", "dial_night"}
 
 
 def _synced_settings() -> list[str]:
@@ -250,7 +250,7 @@ def _check_dial(value) -> dict:
     from sleepradiopi.io.channels import validate_dial
     if not isinstance(value, dict) or "stations" not in value:
         raise ValueError("the dial: {\"stations\": [...]}")
-    return {"stations": validate_dial(value["stations"])}
+    return {"stations": validate_dial(value["stations"]), "night": validate_dial(value.get("night") or [])}
 
 
 COLLECTIONS = {
@@ -265,8 +265,8 @@ COLLECTIONS = {
     "message_times": (_times_in, _check_times, None, _times_out),
     "birthdays": (*_plain("birthdays", birthdays_mod.validate)[:2], lambda b: f"{b['name'].lower()}|{b['day']}|{b['month']}", _plain("birthdays", birthdays_mod.validate)[2]),
     # (the tuning dial: its order matters, so it's kept whole -- one item, the newer wins)
-    "dial": (lambda conf: {"stations": _dial_ok(conf.get("dial") or [])}, lambda v: _check_dial(v), None,
-             lambda conf, v: {"dial": v["stations"]}),
+    "dial": (lambda conf: {"stations": _dial_ok(conf.get("dial") or []), "night": _dial_ok(conf.get("dial_night") or [])},
+             lambda v: _check_dial(v), None, lambda conf, v: {"dial": v["stations"], "dial_night": v.get("night", [])}),
     "podcasts": (*_plain("podcasts", podcasts_mod.validate_shows)[:2], lambda p: p["feed_url"], _plain("podcasts", podcasts_mod.validate_shows)[2]),
     "dj_hooks_own": (*_plain("dj_hooks_own", selector_mod.validate_own_hooks)[:2], lambda line: line, _plain("dj_hooks_own", selector_mod.validate_own_hooks)[2]),
     # (changes to the 70s lines, by the line as it comes: a new wording or switched off; Restore deletes the change)

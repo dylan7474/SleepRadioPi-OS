@@ -70,7 +70,7 @@ GESTURE_MAX = 10                      # ...and no more (a long turn down isn't t
 GESTURE_WINDOW_S = 3.0                # the whole twist inside this
 PAUSE_S = 1.0                         # a stop this long between clicks: what went before isn't the twist
 FLICK_GAP_S = 0.25                    # clicks closer than this to the last are the twist's own flick running on
-CLICKS_PER_STATION = 2                # the dial: this many clicks a station (about 10 a turn of the knob)
+CLICKS_PER_STATION = 1                # the dial: this many clicks a station (it was 2 for a while: the listener wanted 1 back)
 BRISK = 1.15                          # the names' pace (x the voice's own; the DJ's is usually slower)
 SHORT_WORDS = 4                       # a name longer than this is cut at its first " - " to be said
 TUNE_AFTER_S = 0.5                    # a station is tuned this long after its name ends (unless the dial's moved on)
@@ -130,12 +130,15 @@ def validate_dial(value) -> list[dict]:
     return out
 
 
-def dial_stations(conf: dict, all_stations: list[dict]) -> tuple[list[dict], str]:
-    """What the knob tunes over: (the stations, "dial" | "all"). The dial if it's chosen and has stations."""
-    try:
-        dial = validate_dial(conf.get("dial") or [])
-    except ValueError:
-        dial = []
+def dial_stations(conf: dict, all_stations: list[dict], bank: str = "day") -> tuple[list[dict], str]:
+    """What the knob tunes over: (the stations, "dial" | "all"). The dial if it's chosen and has things on
+    it -- the day dial or the night one, as the buttons' set in use (an empty night dial: the day's)."""
+    def ok(key):
+        try:
+            return validate_dial(conf.get(key) or [])
+        except ValueError:
+            return []
+    dial = (ok("dial_night") if bank == "night" else []) or ok("dial")
     if conf.get("dial_tunes", "dial") != "all" and dial:
         return dial, "dial"
     return all_stations, "all"

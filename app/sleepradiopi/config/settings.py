@@ -136,6 +136,7 @@ class Settings:
     programme_mode: bool = False      # silent unless a programme is on (an alarm clock): see broadcast/programmes.py
     dial: list = field(default_factory=list)   # the tuning dial: stations in the order the knob tunes them, each a
                                       # radio preset with its own sound like a button (io/channels.py validate_dial)
+    dial_night: list = field(default_factory=list)   # ...the night dial (in use with the night buttons; empty: the day's)
     dial_tunes: str = "dial"          # what the knob tunes over: "dial" (the dial; empty, all) or "all" the stations
     knob_mode: str = "auto"           # auto (slow = fine, fast = big steps), fine (1), normal (knob_step), coarse (5)
     gpio_pin_mapping: dict = field(default_factory=dict)

@@ -906,8 +906,8 @@ def main() -> None:
 
         def _dial_stations() -> list[dict]:          # what the knob tunes over: the dial, or all the stations
             s = load(args.config)
-            return channels_mod.dial_stations({"dial": s.dial, "dial_tunes": s.dial_tunes},
-                                              _all_stations(s.radio_stations))[0]
+            return channels_mod.dial_stations({"dial": s.dial, "dial_night": s.dial_night, "dial_tunes": s.dial_tunes},
+                                              _all_stations(s.radio_stations), presets.bank)[0]
         dial_names = None
         if station._has_voice:                      # each station's name, made ahead, briskly (io/button_names.py)
             from sleepradiopi.io.button_names import Names

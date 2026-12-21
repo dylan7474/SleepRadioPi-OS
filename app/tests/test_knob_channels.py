@@ -224,10 +224,8 @@ def test_the_twist_puts_the_volume_back_and_the_dial_starts_at_whats_playing(tmp
     _twist(k, clock)
     assert k.active and ctl.speaker.volume == 40 and k._on == 1 and not ctl.speaker.hiss
     clock.go(0.5)
-    k.turn(1); clock.go(0.3)
-    assert k._on == 1 and not ctl.speaker.hiss                 # one click: not yet
     k.turn(1)
-    assert k._on == 2 and ctl.speaker.volume == 40             # two: the next station...
+    assert k._on == 2 and ctl.speaker.volume == 40             # a click: the next station...
     assert ctl.speaker.hiss                                    # ...and Radio Paradise silenced: the hiss
     assert _url(st) == "http://rp/"                            # (not tuned while its name's said)
 
@@ -353,8 +351,9 @@ def test_heard_five_seconds_with_no_turn_it_goes_back_to_the_volume_with_a_soft_
     assert ctl.speaker.volume == 42                            # the volume again
 
 
-def test_a_click_starts_the_wait_again(tmp_path):
+def test_a_click_starts_the_wait_again(tmp_path, monkeypatch):
     st, ctl, p, k, clock = _settle_on_bc3(tmp_path)
+    monkeypatch.setattr(ch, "CLICKS_PER_STATION", 2)          # (a click that doesn't reach the next station)
     k.tick()
     clock.go(4.0); k.tick()
     k.turn(1); clock.go(0.3)                                   # half a station: still on BritCom, but a turn
@@ -426,7 +425,7 @@ def test_turning_back_counts_from_there(tmp_path):
     _twist(k, clock); clock.go(0.5)
     for c in (1, -1, 1, -1, 1):
         k.turn(c); clock.go(0.3)
-    assert k._on == 1                                          # (never 2 the same way)
+    assert k._on == 2                                          # (a station a click, either way)
 
 
 def test_names_are_said_at_once_or_a_tick(tmp_path):
@@ -653,8 +652,9 @@ def test_the_dial_is_shared_only_if_ticked_and_kept_whole():
     from sleepradiopi import sync
     assert sync.SHARE["dial"][1] == ("dial",) and "dial" in sync.COLLECTION_KEYS and "dial_tunes" in sync.RADIO_OWN
     read, check, key, write = sync.COLLECTIONS["dial"]
-    assert key is None and read({"dial": [BOOK]}) == {"stations": [BOOK]}
-    assert write({}, check({"stations": [BOOK]})) == {"dial": [BOOK]}
+    assert key is None and read({"dial": [BOOK]}) == {"stations": [BOOK], "night": []}
+    assert write({}, check({"stations": [BOOK]})) == {"dial": [BOOK], "dial_night": []}     # (from a radio without a night dial)
+    assert write({}, check({"stations": [], "night": [BOOK]})) == {"dial": [], "dial_night": [BOOK]}
     assert backup.CHOICES["dial_tunes"] == {"dial", "all"} and backup._check("dial", [BOOK]) == [BOOK]
 
 
@@ -689,9 +689,23 @@ def test_the_dial_over_http(tmp_path):
         assert d["dial"][0]["kind"] == "book" and d["using"] == "all"
         code, d = call("/api/dial", {"play": 1})
         assert code == 200 and st.source["url"] == "http://rp/"
+        code, d = call("/api/dial", {"dial": [RP], "bank": "night"})
+        assert d["sets"]["night"][0]["label"] == "Radio Paradise" and d["sets"]["day"][0]["kind"] == "book"
+        assert json.loads(conf.read_text())["dial_night"] == [RP] and d["in_use"] == "day"
+        code, d = call("/api/dial", {"dial": [], "bank": "dusk"})
+        assert code == 400
         code, d = call("/api/dial", {"dial": [{"kind": "action", "action": "time"}]})
         assert code == 400
         code, d = call("/api/status")
         assert "dial" in d and d["dial"]["tuning"] is False
     finally:
         httpd.shutdown()
+
+
+def test_the_night_dial_is_used_with_the_night_buttons_or_the_days_if_empty():
+    from sleepradiopi.io.channels import dial_stations
+    r4 = {"kind": "radio", "name": "BBC Radio 4", "url": "http://r4/", "info": ""}
+    conf = {"dial": [r4], "dial_night": [BOOK], "dial_tunes": "dial"}
+    assert dial_stations(conf, [], "day") == ([r4], "dial")
+    assert dial_stations(conf, [], "night") == ([BOOK], "dial")
+    assert dial_stations({**conf, "dial_night": []}, [], "night") == ([r4], "dial")

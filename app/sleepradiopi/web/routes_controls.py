@@ -251,33 +251,47 @@ def build(ctx):
         self._send(json.dumps(presets.status()).encode(), "application/json")
 
     def _dial_state(self) -> dict:
-        """The tuning dial (io/channels.py): its stations, what the knob tunes over, the knob's
-        tuning now, and which of the dial's stations is playing."""
+        """The tuning dial (io/channels.py): its day and night sets, the one in use (as the buttons'),
+        what the knob tunes over, the knob's tuning now, and which of the dial's in use is playing."""
         from sleepradiopi.io import channels as ch
         s = load_settings(config_file)
-        dial = ch.validate_dial(s.dial or []) if s.dial else []
+        sets = {}
+        for b, v in (("day", s.dial), ("night", s.dial_night)):
+            try:
+                sets[b] = ch.validate_dial(v or [])
+            except ValueError:
+                sets[b] = []
+        bank = presets.bank
+        tuned, using = ch.dial_stations({"dial": sets["day"], "dial_night": sets["night"], "dial_tunes": s.dial_tunes}, [], bank)
         now = presets.current()
-        playing = next((i for i, p in enumerate(dial) if presets_mod.same(p, now)), None)
+        playing = next((i for i, p in enumerate(tuned) if presets_mod.same(p, now)), None) if using == "dial" else None
         knob = getattr(presets, "dial", None)
-        return {"dial": [{**p, "label": presets.label(p)} for p in dial], "tunes": s.dial_tunes, "using": "dial" if s.dial_tunes != "all" and dial else "all",
+        lab = lambda lst: [{**p, "label": presets.label(p)} for p in lst]
+        return {"sets": {b: lab(v) for b, v in sets.items()}, "bank": bank,
+                "in_use": "night" if bank == "night" and sets["night"] else "day",
+                "dial": lab(tuned) if using == "dial" else lab(sets["day"]), "tunes": s.dial_tunes, "using": using,
                 "playing": playing, "max": ch.MAX_DIAL, "tuner": bool(knob is not None and knob.tuner),
                 "knob": knob.status() if knob is not None else {"tuning": False, "on": None, "n": None}}
 
     def _set_dial(self) -> None:
-        """POST /api/dial {"dial": [station presets, in order]} (dropped on, moved, taken off: the whole
-        list) and/or {"tunes": "dial" | "all"}; {"play": i}: tune to the dial's i-th now. Saved."""
+        """POST /api/dial {"dial": [presets, in order], "bank": "day" | "night"} (dropped on, moved, taken off:
+        that set's whole list; no bank: the day's) and/or {"tunes": "dial" | "all"}; {"play": i, "bank"}:
+        tune to that set's i-th now. Saved."""
         from sleepradiopi.io import channels as ch
         try:
             body = self._body()
+            bank = body.get("bank", "day")
+            if bank not in ("day", "night"):
+                raise ValueError("bank is day or night")
+            key = "dial_night" if bank == "night" else "dial"
             if "dial" in body:
-                dial = ch.validate_dial(body["dial"])
-                save_setting(config_file, "dial", dial)
+                save_setting(config_file, key, ch.validate_dial(body["dial"]))
             if "tunes" in body:
                 if body["tunes"] not in ch.TUNES:
                     raise ValueError("tunes is dial or all")
                 save_setting(config_file, "dial_tunes", body["tunes"])
             if "play" in body:
-                dial = ch.validate_dial(load_settings(config_file).dial or [])
+                dial = ch.validate_dial(getattr(load_settings(config_file), key) or [])
                 i = body["play"]
                 if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(dial):
                     raise ValueError("play: a station on the dial")
