@@ -94,8 +94,11 @@ and with no network, and is set up from its web page. See
   it's switched on -- and **tuned by itself half a second after its
   name**, unless you've turned on (so spinning past only says names, and
   a slow or broken station is just turned past). It stops at the ends with
-  a low beep. **A press is the way out**, wherever the dial is: a pip, and
-  the knob is the volume again. No timeout. Nothing is written to the
+  a low beep. **It goes back to the volume by itself** once the station
+  it's on has been heard for 5 seconds with the knob left alone (a soft
+  tick; any click starts that wait again, and a station that never sounds
+  never ends it -- turn past it), or **at a press**, wherever the dial is
+  (a pip). Nothing is written to the
   card but the names' sound files. **Hold it for 3 seconds** and it does what's
   on *Hold the knob* (below); empty, it's just a press (pause or play,
   when it's let go). None of this is a long hold

@@ -58,6 +58,7 @@ class Speaker(Control):
         self.speaker = SimpleNamespace(volume=40, hiss=False)
         self.speaker.set_hiss = lambda on: setattr(self.speaker, "hiss", on)
         self.knob_channels = mode
+        self.paused = False
         self.audio = []
 
     def knob(self, clicks):
@@ -290,11 +291,71 @@ def test_the_hiss_gives_up_waiting(tmp_path):
     assert k.heard() and not ctl.speaker.hiss
 
 
-def test_there_is_no_timeout(tmp_path):
+def _settle_on_bc3(tmp_path):
+    """Twisted in, on to BritCom, tuned, and its sound come."""
     st, ctl, p, k, clock = _setup(tmp_path)
-    _twist(k, clock)
-    clock.go(3600)
+    p.press(0)
+    _twist(k, clock); clock.go(0.5)
+    _dial(k, clock, 1)
+    k._timer_cls.fire()
+    st.radio_playing = True
+    k.heard()
+    return st, ctl, p, k, clock
+
+
+def test_heard_five_seconds_with_no_turn_it_goes_back_to_the_volume_with_a_soft_tick(tmp_path):
+    st, ctl, p, k, clock = _settle_on_bc3(tmp_path)
+    k.tick()                                                   # heard from now
+    clock.go(ch.SETTLED_S - 0.1); k.tick()
     assert k.active
+    clock.go(0.2); k.tick()
+    assert not k.active and _url(st) == "http://bc3/"
+    tick = _cues(ctl)[-1].audio
+    assert len(tick) == len(pip(0.02)) and np.abs(tick).max() < np.abs(pip()).max() * 0.5   # soft: not the pip
+    k.turn(1)
+    assert ctl.speaker.volume == 42                            # the volume again
+
+
+def test_a_click_starts_the_wait_again(tmp_path):
+    st, ctl, p, k, clock = _settle_on_bc3(tmp_path)
+    k.tick()
+    clock.go(4.0); k.tick()
+    k.turn(1); clock.go(0.3)                                   # half a station: still on BritCom, but a turn
+    clock.go(4.0); k.tick()
+    assert k.active
+    clock.go(1.0); k.tick()
+    assert not k.active
+
+
+def test_a_station_that_never_sounds_never_ends_it(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    p.press(0)
+    _twist(k, clock); clock.go(0.5)
+    _dial(k, clock, 1)
+    k._timer_cls.fire()                                        # tuned; no sound comes
+    for _ in range(100):
+        clock.go(6); k.heard(); k.tick()
+    assert k.active                                            # (the hiss gave up after a minute; still tuning)
+
+
+def test_paused_it_stays_tuning(tmp_path):
+    st, ctl, p, k, clock = _setup(tmp_path)
+    ctl.paused = True
+    _twist(k, clock)
+    for _ in range(20):
+        clock.go(6); k.tick()
+    assert k.active
+
+
+def test_twisted_in_by_chance_it_sorts_itself_out(tmp_path):
+    """Twisted in and the knob left alone, what's on playing: back to the volume after 5 s."""
+    st, ctl, p, k, clock = _setup(tmp_path)
+    p.press(0)
+    st.radio_playing = True
+    _twist(k, clock)
+    k.tick()
+    clock.go(ch.SETTLED_S + 0.1); k.tick()
+    assert not k.active and _url(st) == "http://rp/"
 
 
 def test_the_dial_stops_at_the_ends_with_a_low_beep(tmp_path):
@@ -442,3 +503,22 @@ def test_the_speakers_hiss_silences_the_programme_and_goes_away(tmp_path):
     paused.set_hiss(False)
     _time.sleep(0.2)
     assert (tmp_path / "p.raw").stat().st_size > 0
+
+
+def test_the_watcher_thread_does_it_by_itself(tmp_path, monkeypatch):
+    """The real thing: its own thread, real time (5 s made 0.3 s)."""
+    import time as _time
+    monkeypatch.setattr(ch, "SETTLED_S", 0.3)
+    st, _, conf, p = _presets(tmp_path, [RP])
+    ctl = Speaker()
+    p.control = ctl
+    k = KnobChannels(ctl, p, stations=lambda: [dict(s) for s in STATIONS])
+    p.press(0)
+    st.radio_playing = True
+    for c in (-1,) * 4 + (1,) * 4 + (-1,) * 4:
+        k.turn(c); _time.sleep(0.02)
+    assert k.active
+    end = _time.monotonic() + 3
+    while k.active and _time.monotonic() < end:
+        _time.sleep(0.05)
+    assert not k.active

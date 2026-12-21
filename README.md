@@ -218,8 +218,9 @@ Actions, Sleep timer and Radio folders open:
   quick flick of 4 or so clicks each way) and the knob becomes a tuning
   dial over all the radio's stations, like an old radio's: 2 clicks a
   station, each said by name, a faint hiss between them, and the station
-  you stop on tunes by itself. A press goes back to the volume. Turning
-  the volume never sets it off by chance.
+  you stop on tunes by itself. Once it has played 5 seconds with the knob
+  left alone, the knob is the volume again (a soft tick); a press does
+  that at once. Turning the volume never sets it off by chance.
 - **Four preset buttons** (optional), like a car radio's: each plays what
   it holds — Sleep Radio, an artist or list, an internet station, an album
   straight through, a single track (then the radio pauses) — or does something: say the time, read the news now,
