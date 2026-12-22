@@ -192,3 +192,72 @@ def test_paused_and_kept_awake_only_a_little_silence_is_queued_so_a_click_comes_
         sp.stop()
         with sp._lock:
             sp._close()
+
+
+def test_the_noise_layer_at_zero_is_off_so_the_amp_is_too(tmp_path):
+    """2026-12-22: off at the knob (paused, volume 0) with the sleep noise on, the amp stayed on and the
+    card full -- so an underrun was a buzz. At 0 the layer is silent: the amp off, a short queue; up again, on."""
+    from sleepradiopi.audio.ampmute import AmpMute
+    from sleepradiopi.audio.noise import NoiseGen
+    from sleepradiopi.audio.speaker import SpeakerControl
+    pin = tmp_path / "value"
+    pin.write_text("0")
+    sp, _ = _speaker(tmp_path, keep_awake=True)
+    sp.amp = AmpMute(pin, delay_s=0.02, status=None)
+    ctl = SpeakerControl(sp, lambda: None, lambda: None, state_file=tmp_path / "speaker.json", default_volume=40)
+    try:
+        ctl.play()
+        sp.write(np.full((4096, pcm.CHANNELS), 1000, np.int16))
+        sp.set_noise(NoiseGen("pink"))
+        ctl.pause()
+        time.sleep(0.1)
+        assert pin.read_text() == "1"            # paused, the noise playing at 40: heard
+        ctl.set_volume(0)
+        time.sleep(0.1)
+        assert pin.read_text() == "0"            # at 0: off
+        ctl.set_volume(10)
+        time.sleep(0.1)
+        assert pin.read_text() == "1"            # up again: the noise heard
+    finally:
+        sp.keep_awake = False
+        sp.set_noise(None)
+        sp.stop()
+        with sp._lock:
+            sp._close()
+
+
+def test_volume_zero_mutes_the_amp_while_playing_too_but_the_switch_click_is_heard(tmp_path):
+    """The user's rule (2026-12-22): volume 0 = the amp muted, playing or paused; the switch click
+    (a clip at a fixed volume) still gets through, and the amp is muted again after it."""
+    from sleepradiopi.audio.ampmute import AmpMute
+    from sleepradiopi.audio.speaker import SpeakerControl
+    from sleepradiopi.io.announce import Clip, click
+    pin = tmp_path / "value"
+    pin.write_text("0")
+    sp, _ = _speaker(tmp_path, keep_awake=True)
+    sp.amp = AmpMute(pin, delay_s=0.02, status=None)
+    ctl = SpeakerControl(sp, lambda: None, lambda: None, state_file=tmp_path / "speaker.json", default_volume=40)
+    try:
+        sp.start()
+        ctl.play()
+        sp.write(np.full((4096, pcm.CHANNELS), 1000, np.int16))
+        time.sleep(0.1)
+        assert pin.read_text() == "1"            # playing at 40
+        ctl.set_volume(0)                        # the page's slider to 0, still playing
+        time.sleep(0.1)
+        assert pin.read_text() == "0" and not ctl.paused
+        sp.play_test(Clip(click(False), "switch", "Switched off", at_volume=75))
+        seen, end = [], time.monotonic() + 3
+        while time.monotonic() < end and (sp.test is not None or time.monotonic() < sp._clip_heard_at + 0.1):
+            seen.append(pin.read_text())
+            time.sleep(0.005)
+        time.sleep(0.1)
+        assert "1" in seen and pin.read_text() == "0"   # the click heard, then muted again
+        ctl.set_volume(20)
+        time.sleep(0.1)
+        assert pin.read_text() == "1"
+    finally:
+        sp.keep_awake = False
+        sp.stop()
+        with sp._lock:
+            sp._close()

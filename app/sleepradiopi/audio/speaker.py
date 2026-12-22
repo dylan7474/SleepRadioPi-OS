@@ -203,7 +203,10 @@ class SpeakerOutput:
             # Kept awake with a MUTE/shutdown pin too: the card never stops or starts (starting it is what
             # clicks on a MAX98357A, even shut down), and the amp is off while nothing sounds -- switching
             # its pin with the clock running is silent.
-            sounding = self._show_on or layer or clip
+            # Volume 0 is off: the amp muted, playing or paused (an underrun with it on is a click or buzz), except a
+            # clip heard at a fixed volume (the knob's switch click). Paused, only the noise layer above 0 sounds.
+            fixed = getattr(self.test, "at_volume", None) is not None
+            sounding = (clip and (fixed or self.volume > 0)) or (self.volume > 0 and (self._show_on or layer))
             if sounding != self._amp_on:
                 self._amp_on = sounding
                 now = time.monotonic()
@@ -254,7 +257,8 @@ class SpeakerOutput:
                     return
                 stalled = not self._show_on or time.monotonic() - self._show_at > SHOW_STALL_S
                 dry = self._fed_until - time.monotonic() < LOW_WATER_S
-                shallow = not self._show_on and not clip and self.noise is None and self.hiss is None \
+                quiet = (self.noise is None and self.hiss is None) or self.volume == 0   # (a layer at 0 is silent too)
+                shallow = not self._show_on and not clip and quiet \
                     and self._queued_s() > PAUSED_LEAD_S
             if shallow:                      # (paused, kept awake: a little silence queued, not the whole
                 time.sleep(0.02)             # buffer, so a click comes out soon after it's asked for)
@@ -458,6 +462,11 @@ class SpeakerOutput:
             self.test = sound
             self._sync()
 
+    def resync(self) -> None:
+        """Something that decides what sounds changed (the volume to or from 0): the amp and the card again."""
+        with self._lock:
+            self._sync()
+
     def set_hold(self, sound) -> None:
         """The service menu's sound (something with next(n)), played instead of
         everything -- even while paused -- until set back to None."""
@@ -574,12 +583,16 @@ class SpeakerControl:
 
     def set_volume(self, volume: int) -> None:
         with self._lock:
+            was = self.speaker.volume
             self.speaker.volume = max(0, min(100, int(volume)))
+            crossed = (was == 0) != (self.speaker.volume == 0)
             if self._save_timer is not None:
                 self._save_timer.cancel()
             self._save_timer = threading.Timer(SAVE_AFTER_S, self._save)
             self._save_timer.daemon = True
             self._save_timer.start()
+        if crossed and hasattr(self.speaker, "resync"):
+            self.speaker.resync()            # (a noise layer at 0 is silent: the amp off; back above 0, on)
 
     def set_mono(self, mono: bool, save: bool = True) -> None:
         """Switch between mono and stereo at once, and save it in the config.
