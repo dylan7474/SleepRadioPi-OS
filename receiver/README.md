@@ -297,3 +297,8 @@ A dongle that nobody is listening to can be doing something else.
   (`POST /yield`, answered only to this computer) before it opens the dongle: the job lets go at once, nothing
   starts again for 30 s, and then not until the receiver has rested (a minute without a listener). Only the
   receiver that shares the dongle needs the option; an HF receiver on a second dongle does not.
+* **Your own programs can borrow the dongle** between times, to record a satellite pass, say (from the same computer):
+  `POST /borrow?s=600` stops the job and holds the dongle for you, then `/borrow?s=600&pid=PID` says which process has it
+  open, and `/borrow?s=0` gives it back (so does that process ending). If someone presses play, your process is stopped and
+  they get their station; add `&keep=a+satellite+pass` to both and they're told "the dongle is busy with a satellite pass:
+  try again in 7 minutes" instead. It's refused (409) while someone is listening, and lasts 20 minutes at most.

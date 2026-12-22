@@ -793,15 +793,20 @@ class Receiver:
 
     def _make_way(self) -> None:
         """Before the dongle is opened: the background jobs that may have it (sondes, the 433 scan) are asked to let go.
-        A listener comes first. Nobody there (or no answer) is no problem: the dongle is the receiver's."""
+        A listener comes first. Nobody there (or no answer) is no problem: the dongle is the receiver's. ValueError if it's
+        lent out for something that can't wait (a satellite pass being recorded): said in full, for whoever asked."""
         if not self.background:
             return
         try:
             req = urllib.request.Request(self.background.rstrip("/") + "/yield", data=b"", method="POST")
             with urllib.request.urlopen(req, timeout=YIELD_WAIT_S) as r:
-                r.read()
-        except (OSError, ValueError) as e:
+                kept = json.loads(r.read() or b"{}").get("kept")
+        except (OSError, ValueError, AttributeError) as e:
             log.info("background jobs not asked to let go (%s)", e)
+            return
+        if kept:
+            mins = max(1, -(-int(kept.get("s", 60)) // 60))
+            raise ValueError(f"the dongle is busy with {kept.get('for')}: try again in {mins} minute{'s' if mins > 1 else ''}")
 
     def _spectrum_row(self, gen: int, row: bytes) -> None:
         if gen == self.gen and time.monotonic() - self.spectrum_wanted < 10:

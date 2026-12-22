@@ -1,5 +1,7 @@
 """The background jobs' own logic (no dongle, no programs, no network but the loopback)."""
 import json
+import signal
+import subprocess
 import sys
 import threading
 import time
@@ -185,6 +187,74 @@ def test_yield_stops_the_job_and_holds_it_off() -> None:
     assert bg.make_way() == "scan433" and bg.make_way() is None
 
 
+def test_the_dongle_can_be_borrowed_and_the_receiver_takes_it_back() -> None:
+    now, busy = [utc(15)], [False]
+    bg, jobs = make(lambda: now[0], busy)
+    bg.tick()
+    assert not bg.borrow(600, pid=4_000_000)                            # (ask first, then say which process)
+    assert bg.borrow(600) and not jobs["scan433"].running and bg.status()["borrowed_s"] == 600
+    proc = subprocess.Popen(["sleep", "60"])                            # (never collected here: a zombie counts as gone)
+    try:
+        assert bg.borrow(600, proc.pid)
+        now[0] += 300
+        bg.tick()
+        assert bg.current is None and proc.poll() is None               # (held for as long as it was asked)
+        t = time.monotonic()
+        assert bg.make_way() == "borrowed" and time.monotonic() - t < 2
+        assert not bgm.process_running(proc.pid) and proc.wait(1) == -signal.SIGTERM
+    finally:
+        proc.kill()
+    assert not bg.borrow(600) and not bg.borrow(600, 4_000_000)         # (the receiver is about to open it)
+    now[0] += bgm.HOLD_OFF_S
+    busy[0] = True
+    assert not bg.borrow(600)                                           # (someone is listening)
+    busy[0] = False
+    bg.tick()
+    assert bg.current == "scan433"
+
+
+def test_a_kept_dongle_is_refused_to_the_receiver_until_its_time_is_up() -> None:
+    now, busy = [utc(15)], [False]
+    bg, jobs = make(lambda: now[0], busy)
+    proc = subprocess.Popen(["sleep", "60"])
+    httpd = bgm.ThreadingHTTPServer(("127.0.0.1", 0), bgm.make_handler(bg))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        assert bg.borrow(600, keep="a satellite pass") and bg.borrow(600, proc.pid, keep="a satellite pass")
+        now[0] += 200
+        r = rx.Receiver(rx.DEFAULT_BANDS, background=url)
+        with pytest.raises(ValueError, match="busy with a satellite pass: try again in 7 minutes"):
+            r._make_way()
+        assert proc.poll() is None and bg.status()["borrowed_for"] == "a satellite pass"
+        with pytest.raises(ValueError, match="satellite pass"):
+            r.listen({"freq": 145_500_000, "mode": "nfm"})
+        assert not r.listeners and r.proc is None
+        proc.kill()                                                     # (it's over early: nobody has to wait for the time to run out)
+        r._make_way()
+        assert bg.status()["held_s"] == round(bgm.HOLD_OFF_S)
+    finally:
+        proc.kill()
+        httpd.shutdown()
+
+
+def test_a_borrower_that_ends_gives_the_dongle_back() -> None:
+    now, busy = [utc(15)], [False]
+    bg, jobs = make(lambda: now[0], busy)
+    proc = subprocess.Popen(["sleep", "60"])
+    assert bg.borrow(600) and bg.borrow(600, proc.pid)
+    bg.tick()
+    assert bg.current is None
+    proc.kill()
+    proc.wait()
+    bg.tick()
+    assert bg.current == "scan433"
+    assert bg.borrow(99_999) and bg.status()["borrowed_s"] == bgm.BORROW_MAX_S
+    assert bg.borrow(0)
+    bg.tick()
+    assert bg.current == "scan433"
+
+
 def test_a_flight_outlasts_its_window_and_a_dead_job_waits_before_a_restart() -> None:
     now, busy = [utc(1, 29)], [False]
     archive = {"V1": {"timestamp": utc(1, 29), "path": [], "latest_telem": {"id": "V1", "lat": 54.5, "lon": -1.0, "alt": 20000, "vel_v": -9.0}}}
@@ -242,6 +312,10 @@ def test_the_web_side() -> None:
         had = get(url + "/sondes/series?id=Q1")
         assert had["id"] == "Q1" and had["rows"] == [[50, 54.0, -1.0, 900.0, None, None, None, 3.5, None, None, None, None, None]]
         assert get(url + "/sondes/series?id=Q1&since=50")["rows"] == [] and get(url + "/sondes/series?id=Q1&since=x")["rows"] != []
+        with pytest.raises(urllib.error.HTTPError) as e:
+            get(url + "/borrow?s=soon", "POST")
+        assert e.value.code == 400
+        assert get(url + "/borrow?s=0", "POST") == {"ok": True}
         assert get(url + "/yield", "POST") == {"ok": True, "was": "scan433"} and not jobs["scan433"].running
         with pytest.raises(urllib.error.HTTPError) as e:
             get(url + "/nothing")

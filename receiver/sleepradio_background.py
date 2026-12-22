@@ -16,7 +16,13 @@ history), and the sonde decoder's own logs go to /run (RAM).
 The receiver comes first. It asks (POST /yield) before it opens the dongle, the job lets go, and nothing is
 started again until the receiver has rested (it lets go itself after a minute without a listener).
 
-What it serves (port 8076, JSON, read-only except /yield, which only answers this computer):
+Another program on this computer can borrow the dongle between times (a satellite pass, say): POST /borrow?s=SECONDS
+stops the job and holds the dongle for it, then /borrow?s=SECONDS&pid=PID says which process has it open. That process is
+stopped (SIGTERM) the moment the receiver asks for the dongle -- or, with &keep=WHAT ("a satellite pass"), the receiver is
+told no, with what it's for and how long. It is over when the time is up, that process ends, or /borrow?s=0. Refused (409)
+while the receiver has the dongle: whoever is listening already isn't cut off.
+
+What it serves (port 8076, JSON, read-only except /yield and /borrow, which only answer this computer):
   /status   which job has the dongle, whether the receiver is using it, the sonde windows
   /sondes   the flights heard (position, height, speed, and a thinned track)
   /sondes/series?id=ID[&since=T]   one flight's readings over time (only those after time T): a row every SERIES_EVERY_S seconds or so (time, position,
@@ -40,11 +46,13 @@ import urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 log = logging.getLogger("background")
 
 PORT = 8076
 TICK_S = 3.0                 # how often it looks at what the dongle should be doing
+BORROW_MAX_S = 1200.0        # the longest a program may borrow the dongle for at a time
 HOLD_OFF_S = 30.0            # after the receiver asked for the dongle: no job starts for this long (it is about to open it)
 SONDE_QUIET_S = 300          # a flight heard this recently keeps the sonde job going past its window
 RESTART_AFTER_S = 30.0       # a job that died isn't started again sooner than this
@@ -312,6 +320,29 @@ class Job:
             pass
 
 
+def process_running(pid: int) -> bool:
+    """Is it still running? (One that has ended but isn't collected by its parent yet has let go of everything: not running.)"""
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
+    except (OSError, IndexError):
+        return False
+
+
+def stop_process(pid: int, wait_s: float = 3.0) -> None:
+    """End a borrower's process, and wait until it has let go of the dongle."""
+    try:
+        os.kill(pid, signal.SIGTERM)
+        end = time.monotonic() + wait_s
+        while process_running(pid) and time.monotonic() < end:
+            time.sleep(0.05)
+        if process_running(pid):
+            os.kill(pid, signal.SIGKILL)
+            time.sleep(0.2)
+    except OSError:
+        pass
+    time.sleep(0.3)                                                   # (the dongle needs a moment before it's opened again)
+
+
 class Background:
     def __init__(self, jobs: dict[str, Job], windows: list[tuple[int, int]], receiver_busy, sondes_archive,
                  devices: Devices, clock=time.time, log_dir: Path | None = None, decoder_task=lambda: None) -> None:
@@ -321,6 +352,9 @@ class Background:
         self.lock = threading.RLock()
         self.current: str | None = None
         self.hold_until = 0.0
+        self.borrowed_until = 0.0                                     # (another program has the dongle: /borrow)
+        self.borrower: int | None = None                              # ...and the process that has it open
+        self.keep: str | None = None                                  # ...and what for, if the receiver has to wait
         self.flights: list[dict] = []
         self.series = Series()
         self.decoder: dict | None = None
@@ -339,10 +373,37 @@ class Background:
     def make_way(self) -> str | None:
         """The receiver wants the dongle: whatever has it lets go now, and nothing starts for a while."""
         with self.lock:
-            was = self.current
+            if self.kept():
+                return "kept"
+            was = self.current or ("borrowed" if self.clock() < self.borrowed_until else None)
             self._stop_current()
+            pid, self.borrower, self.borrowed_until = self.borrower, None, 0.0
+            if pid is not None:
+                stop_process(pid)
             self.hold_until = self.clock() + HOLD_OFF_S
             return was
+
+    def kept(self) -> dict | None:
+        """Is the dongle lent out for something the receiver has to wait for? What, and for how many seconds more."""
+        with self.lock:
+            left = self.borrowed_until - self.clock()
+            if not self.keep or left <= 0 or (self.borrower is not None and not process_running(self.borrower)):
+                return None
+            return {"for": self.keep, "s": round(left)}
+
+    def borrow(self, seconds: float, pid: int | None = None, keep: str | None = None) -> bool:
+        """Another program wants the dongle for a while (0: it's done). False: it can't have it (any more)."""
+        busy = seconds > 0 and bool(self.receiver_busy())
+        with self.lock:
+            now = self.clock()
+            if seconds <= 0:
+                self.borrowed_until, self.borrower, self.keep = 0.0, None, None
+                return True
+            if busy or (now >= self.borrowed_until and (pid is not None or now < self.hold_until)):    # (the receiver has it, or has just asked for it)
+                return False
+            self._stop_current()
+            self.borrowed_until, self.borrower, self.keep = now + min(seconds, BORROW_MAX_S), pid, keep
+            return True
 
     def tick(self) -> None:
         self.ticks += 1
@@ -366,7 +427,9 @@ class Background:
                 if heard:
                     self.sonde_heard_at = max(self.sonde_heard_at, max(heard))
             sonde_heard = now - self.sonde_heard_at < SONDE_QUIET_S
-            want = None if now < self.hold_until else choose(self._minute(), self.windows, self.busy, sonde_heard)
+            if self.borrower is not None and not process_running(self.borrower):
+                self.borrower, self.borrowed_until, self.keep = None, 0.0, None        # (it finished, or died: the dongle's free)
+            want = None if now < max(self.hold_until, self.borrowed_until) else choose(self._minute(), self.windows, self.busy, sonde_heard)
             if self.busy:
                 self._stop_current()
                 return
@@ -392,6 +455,7 @@ class Background:
     def status(self) -> dict:
         with self.lock:
             return {"job": self.current, "receiver_busy": self.busy, "held_s": max(0, round(self.hold_until - self.clock())),
+                    "borrowed_s": max(0, round(self.borrowed_until - self.clock())), "borrowed_for": self.keep,
                     "sonde_windows_utc": [f"{a // 60:02d}:{a % 60:02d}-{b // 60:02d}:{b % 60:02d}" for a, b in self.windows],
                     "sonde_heard_ago_s": round(self.clock() - self.sonde_heard_at) if self.sonde_heard_at else None, "decoder": self.decoder}
 
@@ -443,11 +507,24 @@ def make_handler(bg: Background):
             self._json(route() if route else {"error": "/status, /sondes, /sondes/series?id= or /433"}, 200 if route else 404)
 
         def do_POST(self) -> None:
-            if self.path.split("?")[0] != "/yield":
-                return self._json({"error": "POST /yield"}, 404)
+            path, _, query = self.path.partition("?")
+            if path not in ("/yield", "/borrow"):
+                return self._json({"error": "POST /yield or /borrow?s=SECONDS[&pid=PID]"}, 404)
             if self.client_address[0] not in ("127.0.0.1", "::1"):
                 return self._json({"error": "only this computer can ask for the dongle"}, 403)
-            self._json({"ok": True, "was": bg.make_way()})
+            if path == "/borrow":
+                q = parse_qs(query)
+                try:
+                    seconds, pid = float(q["s"][0]), int(q["pid"][0]) if "pid" in q else None
+                    if pid is not None and pid < 2:
+                        raise ValueError
+                except (KeyError, ValueError):
+                    return self._json({"error": "/borrow?s=SECONDS[&pid=PID]"}, 400)
+                ok = bg.borrow(seconds, pid, " ".join(q.get("keep", [""])[0].split())[:60] or None)
+                return self._json({"ok": ok}, 200 if ok else 409)
+            was = bg.make_way()
+            kept = bg.kept() if was == "kept" else None
+            self._json({"ok": False, "kept": kept} if kept else {"ok": True, "was": None if was == "kept" else was})
 
     return Handler
 
