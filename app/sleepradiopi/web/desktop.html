@@ -565,6 +565,8 @@
           box-shadow: 0 4px 10px #0006, inset 0 0 0 4px #ffffff1a; position: relative; display: block; margin: 0 auto; }
   .knob::after { content: ""; position: absolute; left: 32px; top: 8px; width: 3px; height: 18px; border-radius: 2px; background: #fff; transform-origin: 1.5px 25px; transform: rotate(var(--rot, 0deg)); }
   .rsleep { margin-top: 1px; opacity: .45; white-space: nowrap; } .rsleep.on { opacity: 1; color: var(--amber-deep); font-weight: 600; }
+  .rsound { display: block; width: 100%; max-width: 132px; margin: 1px auto 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rsound:hover { text-decoration: underline; } .rsound:empty { display: none; }
   .rvol { text-align: center; font-size: 11px; color: #6b6558; margin-top: 3px; font-variant-numeric: tabular-nums; }
   /* the volume keys either side of "Volume 92" under the knob: the knob shows the volume, these change it (a hold repeats) */
   .rvolrow { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 5px; }
@@ -1902,8 +1904,10 @@ function radioEl() {
     el("span", { className: "tlabel", textContent: "BACK · SKIP" }),
     tk("rNext", "skip", "Skip to what's next", async () => { try { await api("/api/skip", {}); setTimeout(poll, 600); } catch (e) { toast(e.message); } }));
   const gr = () => { const g = el("div", { className: "grille", title: "Speakers: stereo, EQ, low cut, the knob · drop a saved sound here" }); g.onclick = () => open(PANEL.speakers.id); g.dataset.drop = "grille"; return g; };
+  const rsound = el("button", { className: "rvol rsound", type: "button", id: "rSound", textContent: soundText(), title: soundTitle() });
+  rsound.onclick = () => open(PANEL.speakers.id);
   const face = el("div", { className: "rface" }, gr(), el("div", {}, knob, el("div", { className: "rvolrow" }, vk(-2, "−", "Volume down (hold to keep going)", "rVolDown"),
-    el("div", { className: "rvol", id: "rVol", textContent: volText(vol) }), vk(2, "+", "Volume up (hold to keep going)", "rVolUp")), el("div", { className: "rvol rsleep" + (sleepLeft() ? " on" : ""), id: "rSleep", textContent: sleepText() })), gr());
+    el("div", { className: "rvol", id: "rVol", textContent: volText(vol) }), vk(2, "+", "Volume up (hold to keep going)", "rVolUp")), el("div", { className: "rvol rsleep" + (sleepLeft() ? " on" : ""), id: "rSleep", textContent: sleepText() }), rsound), gr());
   const pre = el("div", { className: "presets", id: "rPresets" });
   shownButtons().forEach((b, i) => {
     const pb = el("div", { className: "pbtn" + (b.playing ? " on" : "") });
@@ -2305,6 +2309,7 @@ function updateRadio() {            // the live bits, without redrawing the desk
   $("rKnob").style.setProperty("--rot", (vol / 100 * 270 - 135) + "deg");
   $("rVol").textContent = volText(vol);
   $("rSleep").textContent = sleepText(); $("rSleep").classList.toggle("on", !!sleepLeft());
+  if ($("rSound")) { $("rSound").textContent = soundText(); $("rSound").title = soundTitle(); }
   if ($("rPrev")) { $("rPrev").disabled = !S?.can_previous; $("rNext").disabled = !S?.can_skip; }
   const msw = document.querySelector("#radio .sw"); if (msw) msw.setAttribute("aria-checked", String(!!S?.programme_mode));
   const pbs = $("rPresets")?.children || [];
@@ -2320,12 +2325,13 @@ function volume(delta) {
   clearTimeout(volTimer);
   volTimer = setTimeout(async () => { const step = volStep; volStep = 0; try { S.speaker = await api("/api/speaker", { step }); updateRadio(); } catch (e) { toast(e.message); } }, 200);
 }
-let lastProg = "", lastSyncBusy = "null";
+let lastProg = "", lastSyncBusy = "null", soundsAsked = false;
 async function poll() {
   try { S = await api("/api/status"); radioName = S.radio_name || radioName; updateRadio(); applyTheme(); } catch { return; }
   if (!DIAL.loaded && !DIAL.loading) { DIAL.loading = true; loadDial().then(() => { if (DIAL.tuner) drawDesk(); }); }
   else if (DIAL.loaded && S.buttons_bank && S.buttons_bank !== DIAL.bank && !DIAL.reloading) {   // (day / night swapped: the dial with it)
     DIAL.reloading = true; loadDial().then(() => { DIAL.reloading = false; if (DIAL.tuner) drawDesk(); }); }
+  if (S.speaker?.eq && !soundsAsked) { soundsAsked = true; loadFolder(SOUNDS).then(updateRadio).catch(() => { soundsAsked = false; }); }   // (the saved sounds' names, for the panel)
   hearSync();
   const sb = JSON.stringify(S.sync_busy || null);     // (a sync or a copy starting, moving on or ending: the Other radios icon's badge)
   if (sb !== lastSyncBusy) { lastSyncBusy = sb; if (!dragging) drawDesk(); }
@@ -2430,6 +2436,11 @@ const sleepLeft = () => S?.speaker?.sleep_left_s != null ? Math.ceil(S.speaker.s
 // under the radio's knob: the volume, and a line for the sleep timer that's always there (faint
 // when it's off, lit with its minutes while it counts down: the radio never changes size)
 const volText = vol => !S?.speaker ? "" : S.speaker.playing ? "Volume " + vol : "Paused";
+// the sound (EQ) in use, by name: one you saved, a ready-made one, or one set by hand
+const soundWord = () => { const sp = S?.speaker; return !sp?.eq ? "" : soundNow(sp, soundList()) || eqPresetNow(sp.eq) || "Your own"; };
+const soundText = () => { const n = soundWord(); return n && `♫ ${n}`; };
+const soundTitle = () => { const sp = S?.speaker; return !sp?.eq ? "" : `The sound (EQ) in use: ${soundWord()}` + (sp.eq_from_type ? ", chosen by what's playing or its button" : "")
+  + (sp.evenness && sp.evenness !== "off" ? " · volume evened out" : "") + (sp.amp_plus ? " · Amp+ on" : "") + ". Click to change it"; };
 const sleepText = () => sleepLeft() ? `☾ sleep ${sleepLeft()} min` : "☾ sleep off";
 const INSTANT_KINDS = ["action", "message", "jingle", "birthday", "noise"];      // (done over what's on: nothing to tune to)
 // save what's in a button's folder -- or in the knob's, or the switch-on one's (one thing each)
