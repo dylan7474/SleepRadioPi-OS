@@ -1013,6 +1013,9 @@ const BOOK_KIND = o => (o.key || "").startsWith("@ebook/") ? "ebooks" : "audiobo
 const BOOK_PATH = o => (o.key || "").replace(/^@ebook\//, "");
 const PODCASTS = mk({ id: "box:podcasts", kind: "folder", title: "Podcasts", box: "podcasts", kids: [], sym: "P" });
 const STATIONS = mk({ id: "box:stations", kind: "folder", title: "Stations", box: "stations", kids: [], sym: "R", alt: true });
+// What a receiver of your own gets on DAB (receiver/sleepradio_dab.py): every station its last scan found, by name.
+// Stations like any other -- to play, to put on a button, or to keep among yours. On the desktop once there's one that has DAB.
+const DAB = mk({ id: "box:dab", kind: "folder", title: "DAB Stations", box: "dab", kids: [], sym: "D", alt: true });
 // A receiver of your own (receiver/ in the repository: a dongle on a spare Pi): its bands, each a folder of
 // channels, and every channel a station -- to listen to, or to keep on a button. It's found from the stations:
 // any whose address is a receiver's (http://HOST:8074/audio?band=... or ?freq=...) says where one is.
@@ -1035,6 +1038,53 @@ function rxOnDesk(stations) {
   if (!(rxOrigins(stations).length || stations.some(x => rxKiwi(x.url) || rxOwrx(x.url) || rxRoom(x.url)))) return;
   if (!desk.some(p => p.id === RECEIVER.id)) { desk.push({ id: RECEIVER.id, ...freeSpot() }); saveDesk(); drawDesk(); }
   if (W.some(w => w.id === RECEIVER.id)) loadFolder(RECEIVER).then(drawDesk).catch(() => {});
+  if (!desk.some(p => p.id === DAB.id)) dabBands(rxOrigins(stations)).then(d => {
+    if (!d.length || desk.some(p => p.id === DAB.id)) return;
+    desk.push({ id: DAB.id, ...freeSpot(desk.find(p => p.id === STATIONS.id)) }); saveDesk(); drawDesk();
+  });
+}
+async function dabBands(origins) {                   // the receivers with DAB: [{origin, band (its id), channels}]; one that's off is left out
+  const all = await Promise.all(origins.map(async origin => {
+    try { return Object.entries(await rxGet(origin, "/bands")).filter(([, b]) => b.dab).map(([band, b]) => ({ origin, band, channels: b.channels })); } catch { return []; }
+  }));
+  return all.flat();
+}
+// A DAB scan: asked first (the dongle is taken for it), then followed to its end wherever it was started from.
+let DABRUN = null;                                  // {origin, says}: the scan going on
+const dabSays = st => { const c = st?.scan; return !c?.on ? "" : c.of ? `${c.says} (${c.done + 1} of ${c.of})${c.found.length ? ` · ${c.found.reduce((n, b) => n + b.stations, 0)} stations so far` : ""}` : `${c.says}…`; };
+async function dabScan(origin) {
+  let st = {}; try { st = await rxGet(origin, "/status"); } catch (e) { return toast(`${rxHost(origin)} isn't answering: is the receiver on?`); }
+  if (st.scan?.on) return dabFollow(origin);
+  ask(`Scan for DAB stations? It takes a minute or two.${st.listeners ? " Whatever is playing from this receiver stops meanwhile, and comes back by itself." : ""} Stations it finds are added; one it doesn't find is marked, not removed.`, "Scan", async () => {
+    try { await rxSay(origin, "/scan", {}); dabFollow(origin); } catch (e) { rigOops(e); }
+  });
+}
+async function dabFollow(origin) {
+  if (DABRUN) return;
+  DABRUN = { origin, says: "Starting…" };
+  let st = null, lost = 0;
+  const show = () => document.querySelectorAll(".dabsays").forEach(n => { n.textContent = DABRUN ? DABRUN.says : ""; });
+  drawDesk();
+  while (lost < 10) {
+    try { st = await rxGet(origin, "/status"); lost = 0; if (!st.scan?.on) break; DABRUN.says = dabSays(st); show(); } catch { lost++; }
+    await new Promise(ok => setTimeout(ok, 1500));
+  }
+  DABRUN = null;
+  const rig = O["rx:" + origin]?.rig, c = st?.scan; if (rig) rig.bands = null;
+  if (DAB.loaded || W.some(w => w.id === DAB.id)) await loadFolder(DAB).catch(() => {});
+  drawDesk();
+  toast(lost ? "The DAB scan: the receiver stopped answering." : c?.error ? `The DAB scan: ${c.error}.` : `DAB: ${c.found.reduce((n, b) => n + b.stations, 0)} stations, on ${c.found.map(b => b.name || b.block).join(", ")}. They're in DAB Stations.`, false, null, true);
+}
+async function keepStations(objs) {                  // stations dropped on the Stations folder: kept with yours
+  const add = objs.filter(o => o?.kind === "station");
+  if (!add.length) return toast("Stations takes stations: from DAB Stations, or Find a station.");
+  try {
+    await loadFolder(STATIONS);                      // the list as the radio has it now: what's sent replaces all of it
+    const have = STATIONS.kids.map(id => O[id]).filter(o => o?.kind === "station").map(o => ({ name: o.name, url: o.url, info: o.info })), fresh = add.filter(o => !have.some(h => h.url === o.url));
+    if (!fresh.length) return toast(add.length === 1 ? `“${add[0].title}” is with your stations already.` : "They're with your stations already.");
+    await api("/api/radio/stations", { stations: [...have, ...fresh.map(o => ({ name: o.name, url: o.url, info: o.info }))] });
+    await loadFolder(STATIONS); drawDesk(); toast(fresh.length === 1 ? `Saved “${fresh[0].title}” with your stations.` : `Saved ${fresh.length} stations with yours.`);
+  } catch (e) { toast(`Not saved: ${e.message}.`); }
 }
 const rxMhz = hz => String(+(hz / 1e6).toFixed(4));
 const rxAgo = sec => sec < 90 ? `${Math.max(1, Math.round(sec))} s` : sec < 5400 ? `${Math.round(sec / 60)} min` : `${Math.round(sec / 3600)} h`;
@@ -1168,6 +1218,15 @@ async function loadFolder(f) {
     const d = await api("/api/radio");
     f.kids = d.stations.map(s => stationObj(s).id);
     rxOnDesk(d.stations);
+  } else if (f.box === "dab") {                     // by name, whoever transmits it; the ones the last scan missed at the end
+    const d = await api("/api/radio"), bands = await dabBands(rxOrigins(d.stations)), many = new Set(bands.map(b => b.origin)).size > 1;
+    f.origins = bands.map(b => b.origin);
+    f.kids = bands.flatMap(b => b.channels.map(c => ({ ...c, b })))
+      .sort((a, z) => !!a.missing - !!z.missing || a.name.localeCompare(z.name, "en", { numeric: true, sensitivity: "base" }))
+      .map(c => {
+        const o = stationObj({ name: c.name, url: `${c.b.origin}/audio?band=${encodeURIComponent(c.b.band)}&hold=${rxMhz(c.freq)}`, info: `DAB · ${c.multiplex || c.block}${many ? ` · ${RX_NAMES[c.b.origin] || rxHost(c.b.origin)}` : ""}` });
+        o.missing = !!c.missing; return o.id; });
+    if (!DABRUN && f.origins.length) rxGet(f.origins[0], "/status").then(st => { if (st.scan?.on) dabFollow(f.origins[0]); }).catch(() => {});   // (one started elsewhere)
   } else if (f.box === "receiver") {                // every receiver a saved station points at
     const d = await api("/api/radio"), own = rxOrigins(d.stations), kiwis = [...new Set(d.stations.map(x => rxKiwi(x.url)).filter(Boolean))];
     RX_NAMES = d.receiver_names || {};
@@ -1211,7 +1270,7 @@ async function loadFolder(f) {
       ...f.chans.map(c => {
         const o = stationObj({ name: c.name, url: `${f.origin}/audio?band=${encodeURIComponent(f.band)}&hold=${rxMhz(c.freq)}`, info: "" });   // (its band, held on it: Scan lets go)
         o.rxFreq = c.freq; o.rxSkip = !!c.skip;
-        o.info = c.skip ? "Skipped: the band leaves it out" : c.freq === onAir ? "On air now" : heard.has(c.freq) ? `Heard ${rxAgo(heard.get(c.freq))} ago` : `${rxMhz(c.freq)} MHz${c.priority ? " · priority" : ""}`;
+        o.info = c.skip ? "Skipped: the band leaves it out" : c.freq === onAir ? "On air now" : heard.has(c.freq) ? `Heard ${rxAgo(heard.get(c.freq))} ago` : c.block ? (c.missing ? "Not found by the last scan" : `${c.type === "DAB+" ? "DAB+" : "DAB"} · ${c.multiplex || c.block}${c.kbps ? ` · ${c.kbps}k` : ""}`) : `${rxMhz(c.freq)} MHz${c.priority ? " · priority" : ""}`;
         return o.id; })];
   } else if (f.box === "buttons" || f.box === "radio") {
     await loadButtons();
@@ -1476,6 +1535,7 @@ const FOLDER_PIC = {
   books: '<path d="M12 6.5c-2-1.6-5-2-8-1.5v13c3-.5 6-.1 8 1.5 2-1.6 5-2 8-1.5v-13c-3-.5-6-.1-8 1.5zM12 6.5v13"/>',
   ebooks: '<path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5v4h4M9.5 12h5.5M9.5 15h5.5M9.5 18h3"/>',
   podcasts: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+  dab: '<rect x="3.5" y="9" width="17" height="11.5" rx="1.8"/><path d="M7 9 16.5 3.5"/><circle cx="8.3" cy="14.8" r="2.6"/><path d="M13.5 12.6h4.2M13.5 15h4.2M13.5 17.4h2.4"/>',
   stations: '<path d="M12 10.5 7.5 21M12 10.5l4.5 10.5M9.2 17h5.6"/><circle cx="12" cy="9" r="1.6"/><path d="M8.3 5.3a5.2 5.2 0 0 0 0 7.4M15.7 5.3a5.2 5.2 0 0 1 0 7.4M5.5 2.8a8.8 8.8 0 0 0 0 12.4M18.5 2.8a8.8 8.8 0 0 1 0 12.4"/>',
   playlists: '<path d="M4 6h10M4 11h10M4 16h6"/><path d="M17 17.5V8l4-1"/><circle cx="15.3" cy="17.5" r="1.8"/>',
   programmes: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
@@ -1629,6 +1689,7 @@ function iconEl(o, ctx) {
   if (["folder", "playlist", "programme", "trash", "list", "button", "dj"].includes(o.kind)) { d.dataset.drop = "icon"; d.dataset.target = o.id; }
   const sub = subOf(o);
   d.append(glyph(o), el("div", { className: "lbl", textContent: o.title }));
+  if (o.missing && ctx.where === DAB.id) d.style.opacity = .5;
   if (sub) d.append(el("div", { className: "sub", textContent: sub }));
   d.title = `${KIND[o.kind]}: ${o.title}${sub ? " · " + sub : ""}` + (o.kind === "show" ? " · double-click to play, like starting an app" : "");
   if (o.kind === "outside") d.title = `${o.title}: ${o.t?.says || ""}`;
@@ -1752,11 +1813,13 @@ function loadDesk() {
     [DJ, BDAYS, OUTSIDE, PANEL.radios].forEach((o, i) => desk.push({ id: o.id, x: 140, y: 14 + (i + 3) * 92, alias: false }));   // (under Actions and Radio, which head that column)
   }
 }
-function freeSpot() {                  // the first place on the icon grid that nothing is near, column by column
+function freeSpot(near) {              // the first place on the icon grid that nothing is near, column by column (near: the closest to that icon)
   const h = Math.max(400, (document.getElementById("desk")?.clientHeight || 700) - 110);
+  const free = [];
   for (let x = 18; x < 1200; x += 122)
     for (let y = 14; y < h; y += 92)
-      if (!desk.some(p => Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < 80)) return { x, y };
+      if (!desk.some(p => Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < 80)) { if (!near) return { x, y }; free.push({ x, y }); }
+  if (free.length) return free.reduce((a, b) => Math.hypot(b.x - near.x, b.y - near.y) < Math.hypot(a.x - near.x, a.y - near.y) ? b : a);
   return { x: 262, y: 14 };
 }
 const W = [];
@@ -1787,7 +1850,7 @@ function nowWords() {
   const n = S.now, src = S.source, pr = S.programme;
   const tuned = S.source ? (S.source.name || S.source.title || S.source.show_title) : null;
   let title = tuned || "Nothing on air", sub = S.speaker && !S.speaker.playing ? "Paused: press the knob" : "";
-  if (n) { title = n.title; sub = [n.artist, n.kind === "track" && !src ? (S.station_name || radioName) : src ? (src.kind === "radio" ? "Internet radio" : src.kind === "album" ? "Straight through, no DJ" : src.kind === "playlist" ? "Playlist " + src.name + ", no DJ" : src.kind === "book" ? "Audiobook" : "Podcast") : ""].filter(Boolean).join(" · "); }
+  if (n) { title = n.title; sub = [n.artist, n.kind === "track" && !src ? (S.station_name || radioName) : src ? (src.kind === "radio" ? (/\/audio\?band=dab\b/.test(src.url || "") ? "DAB" : "Internet radio") : src.kind === "album" ? "Straight through, no DJ" : src.kind === "playlist" ? "Playlist " + src.name + ", no DJ" : src.kind === "book" ? "Audiobook" : "Podcast") : ""].filter(Boolean).join(" · "); }
   if (n && ["dj", "news", "jingle"].includes(n.kind)) sub = { dj: "The DJ", news: "The news", jingle: "A jingle" }[n.kind];
   const prog = pr ? `Programme: ${pr.name} · ${pr.waiting ? "waiting for the next block" : pr.block}${pr.until ? " until " + pr.until : ""}` : "";
   if (S.over) return [S.over.call, `Talking in ${S.over.room} · over ${title}`, prog];      // (a monitored room, over what's playing)
@@ -2549,7 +2612,7 @@ function buttonChoices() {
   const kids = f => f.kids.map(id => O[id]).filter(Boolean);
   return [["Actions", Object.values(ACTION).filter(a => !FLIP[a.action] && !a.sleep)], ["Sleep timer", kids(SLEEP_BOX)],
           ["Themes", kids(LISTS).filter(o => o.kind === "list")],
-          ["Stations", kids(STATIONS)], ["Playlists", kids(PLAYLISTS)], ["Programmes", kids(PROGRAMMES)],
+          ["Stations", kids(STATIONS)], ...(DAB.kids.length ? [["DAB stations", kids(DAB).filter(o => !o.missing)]] : []), ["Playlists", kids(PLAYLISTS)], ["Programmes", kids(PROGRAMMES)],
           ["Podcasts", kids(PODCASTS)], ["Audiobooks", kids(BOOKS)], ...(S?.ebooks === false ? [] : [["Ebooks", kids(EBOOKS)]]),
           ["Messages", kids(NOTES).filter(o => o.kind === "note")], ["Jingles", kids(JINGLES)], ["Birthdays", kids(BDAYS).filter(o => o.kind === "person")]];
 }
@@ -3876,7 +3939,7 @@ const RXD = {
     unit: "MHz", example: R => R.st?.upconverter ? (R.mode === "am" ? "9.410" : "7.100") : R.mode === "wfm" ? "95.0" : OWN_TUNED.includes(R.mode) ? "28.500" : "145.500", steps: [10, 100, 1000, 5000],
     tun(R) { const r = R.st?.receiving; return !!r && (OWN_TUNED.includes(r.mode) || !!R.st.tunes); },         // being tuned like a rig
     band(R) { const id = R.st?.receiving?.band; return id && R.bands?.[id] ? { id, ...R.bands[id] } : null; },
-    chans(R) { return (this.band(R)?.channels || []).filter(c => !c.skip); },
+    chans(R) { return (this.band(R)?.channels || []).filter(c => !c.skip && !c.missing); },
     on(R) { return !!R.st?.receiving; },
     reach(R) { return R.st?.tunable || [24e6, 1766e6]; },
     modeGo(R, hz, mode) { return this.tune(R, hz, mode); },
@@ -3902,6 +3965,7 @@ const RXD = {
       }
       if (tick % 3 === 0) R.st = await rxGet(R.origin, "/status");
       if (tick % 25 === 0 || !R.me) R.me = await api("/api/rooms").catch(() => R.me || {});     // (what the radio monitors, and its levels)
+      if (R.st?.scan?.on) dabFollow(R.origin);        // (it says when it's done)
       const d = await rxGet(R.origin, `/spectrum?since=${R.since}`);
       if (d.n < R.since) R.since = 0;
       const r = R.st?.receiving, ch = this.band(R)?.channels, tun = this.tun(R);
@@ -3918,17 +3982,19 @@ const RXD = {
       if (JSON.stringify(range) !== JSON.stringify(R.range)) rigClear(R, range);
       if (range) for (const [n, b64] of d.rows) { R.since = n; rigRow(R, rigBytes(b64), d.centre - d.rate / 2, d.centre + d.rate / 2, v => v / d.per_db + d.zero_db); }
     },
-    idle(R) { const r = R.st?.receiving; return r?.mode === "wfm" ? "Broadcast FM: no scope on this one" : r || R.wait > Date.now() ? "Tuning… about ten seconds" : "Press a band to listen"; },
+    scanSays(R) { return dabSays(R.st); },
+    dabScan(R) { return dabScan(R.origin); },
+    idle(R) { if (R.st?.scan?.on) return this.scanSays(R); const r = R.st?.receiving; return r?.mode === "wfm" ? `${r.band === "dab" ? "DAB" : "Broadcast FM"}: no scope on this one` : r || R.wait > Date.now() ? "Tuning… about ten seconds" : "Press a band to listen"; },
     words(R) {
       const st = R.st, r = st?.receiving, band = this.band(R), tuned = this.tuned(R), mode = r?.mode || band?.mode || R.mode;
       let meter = 0;
       if (R.line && R.range && tuned) { const x = Math.max(1, Math.min(RIG_COLS - 2, rigX(R, tuned) / RIG_W * RIG_COLS | 0)); meter = (Math.max(R.line[x - 1], R.line[x], R.line[x + 1]) - R.floor) / 54; }
       const tun = this.tun(R);
-      return { mode: { nfm: "FM", am: "AM", wfm: "WFM", usb: "USB", lsb: "LSB", cw: "CW" }[mode] || "FM", modeOn: r ? mode : R.mode, sql: mode === "wfm" || tun ? "" : r?.squelch === false ? "SQL OFF" : "SQL AUTO",
+      return { mode: band?.dab ? "DAB" : { nfm: "FM", am: "AM", wfm: "WFM", usb: "USB", lsb: "LSB", cw: "CW" }[mode] || "FM", modeOn: r ? mode : R.mode, sql: mode === "wfm" || tun ? "" : r?.squelch === false ? "SQL OFF" : "SQL AUTO",
                scan: !r ? "" : tun || !band ? "VFO" : band.mode === "wfm" ? "STATION" : st.hold ? "HOLD" : "SCAN", rx: !!st?.on_air, band: band ? band.name.toUpperCase() : r ? "ONE FREQUENCY" : "", bandOn: r?.band, meter,
-               who: !r ? (R.wait > Date.now() ? "Tuning… about ten seconds" : "Press a band to listen on the radio")
+               who: st?.scan?.on ? this.scanSays(R) : !r ? (R.wait > Date.now() ? "Tuning… about ten seconds" : "Press a band to listen on the radio")
                  : tun ? "Click the scope, or ◀ ▶ and the wheel, to tune"
-                 : st.on_air ? st.on_air.name : st.hold ? `${st.hold.name} · holding` : band?.mode === "wfm" ? `${rxMhz(tuned)} MHz · ◀ ▶ to move` : band ? `Scanning ${this.chans(R).length} channels` : "",
+                 : st.on_air ? st.on_air.name : st.hold ? `${st.hold.name} · holding` : band?.dab ? `${st.title || st.name} · ◀ ▶ to move` : band?.mode === "wfm" ? `${rxMhz(tuned)} MHz · ◀ ▶ to move` : band ? `Scanning ${this.chans(R).length} channels` : "",
                right: r && !rigOnRadio(R) ? "not on the radio" : st?.listeners > 1 ? `${st.listeners} listening` : tun && (R.zoom || 1) > 1 ? `zoom ×${R.zoom}` : "" };
     },
     bandKeys(R) {
@@ -3937,6 +4003,9 @@ const RXD = {
         if (b.range)                                // (tuned like a rig: sideband, Morse and short-wave AM, where it was last)
           return { id, label: b.name.replace(/ metres$/, " m").replace(/ sideband$/, " SSB").replace(/ broadcast$/, " BC").replace(/^Medium wave$/, "MW"), title: `${b.name}: ${rxMhz(b.range[0])}–${rxMhz(b.range[1])} MHz, tuned like a rig (${b.mode === "am" ? "AM broadcast" : "sideband and Morse"})`,
                    go: () => rigListen(R, O["st:" + all] || stationObj({ name: b.name, url: all, info: "Tuned like a rig: where it was last" })) };
+        if (b.dab)                                  // (its stations are what a scan found: none yet, and that comes first)
+          return { id, label: "DAB", title: `DAB digital radio: ${b.channels.length} stations (◀ ▶ step through them, Scan looks for more)`,
+                   go: () => b.channels.length ? rigListen(R, O["st:" + all] || stationObj({ name: b.name, url: all, info: "One station at a time: where it was last" })) : this.dabScan(R) };
         if (b.mode === "wfm")                       // (a broadcast band: one station at a time, where it was last)
           return { id, label: b.name.replace(/^Broadcast /, ""), title: `${b.name}: one station at a time (◀ ▶ step through them)`,
                    go: () => rigListen(R, O["st:" + all] || stationObj({ name: b.name, url: all, info: "One station at a time: where it was last" })) };
@@ -4010,7 +4079,7 @@ const RXD = {
         this.tun(R) ? el("div", { className: "rgrp" }, k("◀", () => this.step(R, -1), "Down a step"), k("▶", () => this.step(R, 1), "Up a step"),
             d.kstep = k(this.stepWord(R), () => { R.step = this.steps[(this.steps.indexOf(R.step) + 1) % this.steps.length]; d.kstep.textContent = this.stepWord(R); }, "How far ◀ ▶ and the mouse wheel move it (Shift with the wheel: a tenth of it)"),
             k("Zoom −", () => this.zoom(R, -1), "See more of the band"), k("Zoom +", () => this.zoom(R, 1), "See less, closer"))
-        : el("div", { className: "rgrp" }, d.kscan = k("Scan", scans(() => this.hold(R, null)), "Every channel: whoever speaks"), d.khold = k("Hold", scans(() => this.hold(R, this.tuned(R))), "Stay on this channel"),
+        : el("div", { className: "rgrp" }, d.kscan = k("Scan", () => this.band(R)?.dab || R.st?.scan?.on ? this.dabScan(R) : scans(() => this.hold(R, null))(), "Every channel: whoever speaks. On DAB: look for stations"), d.khold = k("Hold", scans(() => this.hold(R, this.tuned(R))), "Stay on this channel"),
           k("Skip", scans(async () => { const hz = this.tuned(R), c = this.band(R).channels.find(c => c.freq === hz); if (!c) return;
             try { await rxSay(R.origin, "/skip", { freq: hz, on: true }); R.bands = null; toast(`The band now skips ${c.name}. (Channels… has it back.)`); } catch (e) { rigOops(e); } }), "Leave this channel out of the band"),
           k("◀", need(() => this.step(R, -1)), "One channel down"), k("▶", need(() => this.step(R, 1)), "One channel up")),
@@ -4492,6 +4561,11 @@ function folderView(o, box, win) {
   else if (o.box === "playlists") tools.append(T("New playlist", newPlaylist), el("span", { className: "note", textContent: "Drop songs, albums or folders onto a playlist" }));
   else if (o.box === "programmes") tools.append(T("New programme", newProgramme), el("span", { className: "note", textContent: "A running order the radio plays by itself" }));
   else if (o.box === "stations") tools.append(T("Find a station", () => open(PANEL.findstation.id)), T("Find a receiver", () => open(PANEL.findreceiver.id)), T("Find a room", () => open(PANEL.findroom.id)), T("Add by address", () => open(PANEL.stations.id)), el("span", { className: "note", textContent: "Drag a station onto a button to keep it there" }));
+  else if (o.box === "dab") {
+    const n = o.kids.length;
+    tools.append(T("Scan for stations", () => o.origins?.length ? dabScan(o.origins[0]) : toast("No receiver with DAB is answering: is it on?"), n ? undefined : "primary"), T("Find a station", () => open(PANEL.findstation.id)),
+      el("span", { className: "note dabsays", textContent: DABRUN ? DABRUN.says : !o.loaded ? "" : !o.origins?.length ? "The receiver isn't answering: is it on?" : n ? `${n} stations · double-click to listen · drag onto a button, or into Stations to keep` : "None yet: scan for them first" }));
+  }
   else if (o.box === "outside") tools.append(T("Notifications…", () => open(PANEL.notify.id)), T("Lightning…", () => open(PANEL.lightning.id)), T("Band conditions…", () => open(PANEL.conditions.id)), T("Aircraft…", () => open(PANEL.aircraft.id)), T("433 MHz…", () => open(PANEL.r433.id)), T("Radiosondes…", () => open(PANEL.sondes.id)), el("span", { className: "note", textContent: "Live from outside · open one for all of it · the DJ says it if you ask, in Band conditions" }));
   else if (o.box === "podcasts") tools.append(T("Follow a podcast", () => open(PANEL.findpodcast.id)), el("span", { className: "note", textContent: "Open a show for its episodes" }));
   else if (o.box === "lists") tools.append(T("New theme", () => open(PANEL.newlist.id)), el("span", { className: "note", textContent: "Double-click a theme to change it · drag one onto the radio to play it" }));
@@ -6635,7 +6709,7 @@ const UI = {
     },
   },
   buttons: {
-    load: async () => { await Promise.all([LISTS, STATIONS, PLAYLISTS, PROGRAMMES, PODCASTS, BOOKS, EBOOKS, NOTES, JINGLES, BDAYS].filter(f => !f.loaded).map(f => loadFolder(f).catch(() => {}))); return api("/api/buttons"); },
+    load: async () => { await Promise.all([LISTS, STATIONS, ...(desk.some(p => p.id === DAB.id) ? [DAB] : []), PLAYLISTS, PROGRAMMES, PODCASTS, BOOKS, EBOOKS, NOTES, JINGLES, BDAYS].filter(f => !f.loaded).map(f => loadFolder(f).catch(() => {}))); return api("/api/buttons"); },
     build: (b, act) => {
       buttons = b.buttons; updateRadio();
       const auto = b.auto || {};
@@ -8394,6 +8468,7 @@ async function drop(src, target, ev) {
   if (kind === "dial") return dialDrop([o], target, ev);
   const dest = O[target.dataset.target];
   if (!dest) return;
+  if (dest === STATIONS && o.kind === "station") return keepStations([o]);
   if (dest.kind === "dj") return o.kind === "voice" ? useVoice(o) : toast("The DJ takes a voice: drag one from the Voices folder.");
   if (dest.kind === "button") {                      // into a button: its next step, or where it was dropped among them
     const at = kind === "bstep" ? +target.dataset.k : null;
@@ -8474,6 +8549,7 @@ async function dropMany(srcs, target, ev) {
   if (kind === "dial") return dialDrop(objs, target, ev);
   const dest = O[target.dataset.target];
   if (!dest) return;
+  if (dest === STATIONS && objs.every(o => o.kind === "station")) return keepStations(objs);
   if (dest.kind === "button") return srcs[0].parent === dest.id ? null : putIn(dest, objs, kind === "bstep" ? +target.dataset.k : null);
   if (dest.kind === "trash") return trashMany(srcs);
   if (dest.kind === "playlist") return addManyToPlaylist(dest, objs);

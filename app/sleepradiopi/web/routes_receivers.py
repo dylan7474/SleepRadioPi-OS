@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import urllib.request
 from sleepradiopi.config.settings import load as load_settings
 from sleepradiopi.config.settings import save_setting
@@ -22,6 +23,31 @@ def _receiver_bands(base: str) -> dict:
     """A receiver of your own's bands (GET base/bands), for checking a station before it's saved."""
     with urllib.request.urlopen(f"{base}/bands", timeout=4) as r:
         return json.loads(r.read())
+
+
+_DAB: dict[str, tuple[float, list[dict]]] = {}         # a receiver -> (when it was asked, its DAB stations): asked once a minute at most
+DAB_KEEP_S = 60.0
+
+
+def dab_stations(bases, query: str, ask=_receiver_bands) -> list[dict]:
+    """The DAB stations your own receivers have (their scans found them) that match these words, as the search for
+    internet stations gives its own: {"name", "url", "info"}. A receiver that's off has none, and is asked again later."""
+    words = query.lower().split()
+    if not words:
+        return []
+    out = []
+    for base in sorted(bases):
+        t, known = _DAB.get(base, (-DAB_KEEP_S, []))
+        if time.monotonic() - t > DAB_KEEP_S:
+            try:
+                known = [{"name": str(c["name"]), "url": f"{base}/audio?band={key}&hold={c['freq'] / 1e6:.4f}".rstrip("0").rstrip("."),
+                          "info": "DAB" + (f" · {c['multiplex']}" if c.get("multiplex") else "")}
+                         for key, b in ask(base).items() if b.get("dab") for c in b["channels"] if not c.get("missing")]
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                known = []
+            _DAB[base] = (time.monotonic(), known)
+        out += [s for s in known if all(w in f"{s['name']} {s['info']}".lower() for w in words)]
+    return out
 
 
 def build(ctx):
@@ -66,6 +92,10 @@ def build(ctx):
         names = load_settings(config_file).receiver_names if config_file is not None else {}
         return {str(k): str(v) for k, v in names.items()} if isinstance(names, dict) else {}
 
+    def _own_receivers(self) -> set[str]:
+        """The receivers of your own: the ones saved stations play from."""
+        return {m.group(1) for m in (OWN_RX.match(str(s.get("url", ""))) for s in self._radio_stations()) if m}
+
     def _own_receiver(self, path: str, body: bytes | None = None) -> None:
         """/api/rx/own/WHAT?base=http://the-receiver:8074 (and whatever else WHAT takes): asked of that receiver
         of your own by the radio, its answer passed back as it came. The page asks only the radio, so a rig
@@ -75,7 +105,7 @@ def build(ctx):
         what = path[len("/api/rx/own/"):]
         query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
         base = query.pop("base", [""])[0].rstrip("/")
-        own = {m.group(1) for m in (OWN_RX.match(str(s.get("url", ""))) for s in self._radio_stations()) if m}
+        own = self._own_receivers()
         if what not in OWN_RX_ASKS["GET" if body is None else "POST"]:
             self._error("that isn't asked of a receiver")
             return
@@ -92,6 +122,8 @@ def build(ctx):
                 code, said = e.code, e.read()
         except (OSError, ValueError) as e:
             code, said = 502, json.dumps({"error": f"the receiver isn't answering ({str(getattr(e, 'reason', e))[:60]})"}).encode()
+        if what == "scan":
+            _DAB.pop(base, None)                       # (its DAB stations are about to change)
         if what == "tune" and code == 200 and station is not None:
             # (tuned from its window: if the radio is playing it, it keeps where -- a restart comes back there)
             try:
@@ -159,12 +191,15 @@ def build(ctx):
             return True
         if path == "/api/radio/search":
             q = parse_qs(urlparse(self.path).query).get("q", [""])[0][:200]
+            dab = dab_stations(self._own_receivers(), q)     # (what comes in at the aerial first, then the internet's)
             try:
                 found, where = directory.search(q) if directory is not None else (radio_mod.search(q), "online")
             except radio_mod.StreamError as e:
-                self._error(str(e))
-                return True
-            self._send(json.dumps({"results": found, "from": where,
+                if not dab:
+                    self._error(str(e))
+                    return True
+                found, where = [], "receivers"
+            self._send(json.dumps({"results": dab + found, "from": where,
                                    "directory": directory.status() if directory else None}).encode(),
                        "application/json")
             return True
@@ -693,5 +728,5 @@ def build(ctx):
             return True
         return False
 
-    return {"methods": {"_qrz": _qrz, "_one_reader": _one_reader, "_heard_list": _heard_list, "_receiver_names": _receiver_names, "_own_receiver": _own_receiver, "_radio_stations": _radio_stations, "_radio_state": _radio_state, "_radio": _radio},
+    return {"methods": {"_qrz": _qrz, "_one_reader": _one_reader, "_heard_list": _heard_list, "_receiver_names": _receiver_names, "_own_receiver": _own_receiver, "_own_receivers": _own_receivers, "_radio_stations": _radio_stations, "_radio_state": _radio_state, "_radio": _radio},
             "get": get, "post": post}

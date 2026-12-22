@@ -11,7 +11,7 @@ MAX_SETTINGS_BYTES = 512 * 1024   # room for a long list of internet radio stati
 # A receiver of your own, asked through the radio (/api/rx/own/...): whose it is (the address a saved station plays
 # from) and what may be asked of one -- what the page asks, no more (receiver/sleepradio_receiver.py answers it).
 OWN_RX = re.compile(r"(https?://[^/\s]+)/audio\?(?:.*&)?(?:band|freq)=")
-OWN_RX_ASKS = {"GET": ("status", "bands", "spectrum"), "POST": ("skip", "tune", "hold", "bands")}
+OWN_RX_ASKS = {"GET": ("status", "bands", "spectrum"), "POST": ("skip", "tune", "hold", "bands", "scan")}
 
 # Set where something restarts the station when it exits (init's respawn on the
 # appliance image, systemd's Restart= on Raspberry Pi OS). Without it, e.g. on

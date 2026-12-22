@@ -22,6 +22,28 @@ itself, so it's one station at a time, not a scanner. `POST /hold
 stays tuned in (on the radio's desktop: the band's key in the receiver's
 window, then ◀ ▶).
 
+**DAB digital radio** is a band of the same kind: `band=dab`, one station at a
+time, with ◀ ▶ through them all. Put `--dab` in the options and run
+`install.sh` again (it fetches the decoder, `welle-cli` from the welle.io
+package), then look for stations: the Scan key with DAB chosen in the
+receiver's window, or `POST /scan`. The whole band is swept for signals and
+each block with one is listened to, a minute or two in all; `/status` says how
+it's going (`scan`). Whoever was listening is let go meanwhile. After that a
+station of the block it's on comes at once, one in another block after the few
+seconds the dongle takes to move, and what the station says is on is the
+stream's title. The stream is the decoder's MP3, in stereo.
+
+- `/bands` lists the stations, and the radio's *Find a station* finds them with
+  the internet's. They're kept (`dab.json` in the state directory). One a later
+  scan doesn't find is marked `missing`, not removed; one that's new on a block
+  joins once the block has been listened to for a quarter of a minute.
+- A station's `freq` there is a name for it, not where it is: the stations of a
+  block share one frequency, so each has a place in the block worked out from
+  its DAB service number. It stays the same whatever comes and goes, so
+  `/audio?band=dab&hold=225.498` can go on a button.
+- It takes two of a Pi 2's four cores, and the dongle: no scanning, sondes or
+  433 MHz meanwhile, and one block at a time for everyone who's listening.
+
 **Sideband and Morse** are a third kind: one frequency, tuned like a rig.
 Neither rtl_airband nor rtl_fm does them, so this part is the receiver's own
 (`sleepradio_tuner.py`, which needs numpy): a quarter of a megahertz of the

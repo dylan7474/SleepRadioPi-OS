@@ -338,6 +338,17 @@ Actions, Sleep timer and Radio folders open:
   upconverter in front of the dongle it's a short-wave receiver instead: the
   amateur bands from 160 m to 10 m in sideband and Morse, and the broadcast
   bands from medium wave to 16 m in AM, each tuned like a rig.
+- **DAB Stations.** With a receiver of your own that has DAB switched on
+  (`--dab`: see [`receiver/`](receiver/README.md)), a *DAB Stations* folder
+  is on the desktop beside *Stations*: every DAB and DAB+ station the aerial
+  brings in, by name, with the multiplex each is on. *Scan for stations*
+  looks for them, as a DAB radio does (a minute or two). They're stations
+  like any other: double-click to listen, drag one onto a button, the Dial or
+  into a programme, or drop it on *Stations* to keep it there; *Find a
+  station* finds them with the internet's. What the station says is on is
+  shown as its title. One dongle takes in one multiplex, so every radio
+  playing DAB from the same receiver is on the same one: the last to choose
+  decides.
 - **Other people's receivers as stations.** Thousands of software radios are
   on the internet for anyone to tune, mostly radio amateurs' own. A station
   whose address is a receiver's own link plays it, with no browser: an

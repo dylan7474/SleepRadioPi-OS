@@ -11,6 +11,7 @@ turns its dongle into something a Sleep Radio -- or any internet radio player
     http://RECEIVER:8074/audio?freq=95.0&mode=wfm   broadcast FM
     http://RECEIVER:8074/audio?band=fm              the broadcast band: the station it was last on
     http://RECEIVER:8074/audio?band=fm&hold=96.6    ...or that one
+    http://RECEIVER:8074/audio?band=dab             DAB digital radio: the station it was last on (--dab)
     http://RECEIVER:8074/audio?freq=28.5&mode=usb   one frequency, tuned like a rig: usb, lsb or cw (Morse)
     http://RECEIVER:8074/audio?band=10m             ...or a band of that kind, where it was last
     http://RECEIVER:8074/audio?freq=9.41&mode=am    a short-wave broadcast station (with an upconverter)
@@ -29,6 +30,10 @@ The broadcast FM band is a band too, of another kind: it's twenty megahertz
 wide and each station wants the dongle to itself, so it's one station at a
 time (the one it's held on, moved with /hold, whoever is listening staying
 tuned in), not a scanner.
+
+DAB digital radio (--dab) is a band of that kind as well (sleepradio_dab.py):
+its channels are the stations a scan found (POST /scan, a minute or two), and
+its stream is MP3, as the decoder makes it.
 
 2 metres and marine VHF are built in. Any other stretch of spectrum the
 dongle can hear at once (1.9 MHz) becomes a band by saying where it starts
@@ -101,6 +106,7 @@ SPECTRUM_ROWS = 50           # how many of those are kept for whoever draws a wa
 HANG_S = 2.0                 # stay with a channel this long after it closes, for the reply
 HOG_S = 30.0                 # a channel open this long without a break gives way to another that opens
 HIGHPASS_HZ = 300            # narrow FM: below the speech (takes out CTCSS tones, a hum otherwise)
+DAB = "dab"                  # the DAB band's id
 YIELD_WAIT_S = 10.0           # how long to wait for the background jobs (sleepradio_background.py) to let go of the dongle
 IDLE_S = 60.0                # no listener this long: the dongle rests
 PPM_MOST, TRIM_MOST_HZ = 200, 50_000        # what a calibration from the web side may set
@@ -534,8 +540,8 @@ class Mixer:
 
 
 class Listener:
-    def __init__(self, rate: int) -> None:
-        self.rate = rate
+    def __init__(self, rate: int, kind: str = "wav") -> None:
+        self.rate, self.kind = rate, kind
         self.chunks: queue.Queue = queue.Queue(120)          # ~15 s: a listener this far behind is dropped
         self.dead = False
 
@@ -543,9 +549,19 @@ class Listener:
 class Receiver:
     def __init__(self, bands: dict, airband: str | None = None, rtl_fm: str | None = None, gain: float = GAIN_DB,
                  ppm: int = 0, device: int | str = 0, skips_file: Path | None = None, bands_file: Path | None = None,
-                 shift_hz: int = 0, trim_hz: int = 0, calibration_file: Path | None = None, nth: int = 0, background: str | None = None) -> None:
+                 shift_hz: int = 0, trim_hz: int = 0, calibration_file: Path | None = None, nth: int = 0, background: str | None = None,
+                 dab: bool = False, dab_file: Path | None = None) -> None:
         self.background = background                  # the background jobs' address: they let go of the dongle when asked
         self.bands = dict(bands)
+        self.nth = nth
+        self.dab = None                               # DAB: a sleepradio_dab.Dab while it's being received
+        self.dab_file, self.dab_book = dab_file, {}      # the stations found by a scan, or since
+        self.scanning: dict | None = None             # a DAB scan: {"on", "says", "done", "of", "found", "error"}, the last one's result staying
+        self.rtl_power = shutil.which("rtl_power") or "/usr/bin/rtl_power"
+        if dab:
+            import sleepradio_dab as sd
+            self.dab_book = sd.load_book(dab_file)
+            self.bands[DAB] = {"name": "DAB", "mode": "wfm", "dab": True, "channels": sd.channels(self.dab_book)}
         self.shift_hz, self.trim_hz = shift_hz, trim_hz     # an upconverter's oscillator, and what it and the dongle are out by
         self.calibration_file = calibration_file      # the ppm and trim set from the web side (POST /calibrate), kept here
         # (a second receiver on the same computer, for a second dongle: its own ports for what it runs underneath)
@@ -572,6 +588,7 @@ class Receiver:
         self.spec: dict | None = None
         self.name = ""
         self.rate = RATE
+        self.kind = "wav"                             # what the stream is: "mp3" for DAB
         self.mixer: Mixer | None = None
         self.title = ""
         self.proc: subprocess.Popen | None = None
@@ -593,6 +610,8 @@ class Receiver:
     def select(self, spec: dict) -> None:
         """Receive this (unless it already is)."""
         with self.lock:
+            if self._busy_scanning():
+                raise ValueError("the dongle is looking for DAB stations: try again in a minute or two")
             if "band" in spec and self.bands[spec["band"]].get("mode") == "wfm":     # (a broadcast band: one station of it)
                 return self._station(spec["band"], spec.get("hold"))
             if "band" in spec and "range" in self.bands[spec["band"]]:              # (a tuned band: where it was last)
@@ -601,6 +620,8 @@ class Receiver:
                 return
             if rig(spec) and self.tuner is not None and self.proc is not None and self.proc.poll() is None:
                 return self._retune(spec)             # (already being tuned: moved where it is, whoever listens staying)
+            if spec.get("of") == DAB and self.dab is not None and self.proc is not None and self.proc.poll() is None:
+                return self._dab_move(spec)           # (another station: the decoder stays up)
             self._stop()
             self._make_way()
             name, channels = spec_channels(spec, self.bands, self.skips)
@@ -611,6 +632,11 @@ class Receiver:
             self.listeners = []
             self.idle_since = self.started = time.monotonic()
             self.rate_hz, self.zero_db, self.per_db = int(SAMPLE_RATE_MS * 1e6), -40.0, 2.5
+            self.kind = "wav"
+            if spec.get("of") == DAB:
+                self._dab_start(spec)
+                log.info("receiving %s (DAB)", name)
+                return
             if rig(spec):
                 try:
                     import sleepradio_tuner as st
@@ -663,6 +689,107 @@ class Receiver:
                                  daemon=True).start()
             threading.Thread(target=self._stderr_run, args=(self.proc,), name="engine-log", daemon=True).start()
             log.info("receiving %s (%d channel%s)", name, len(channels), "" if len(channels) == 1 else "s")
+
+    def _dab_start(self, spec: dict) -> None:
+        import sleepradio_dab as sd
+        c = self._dab_channel(spec)
+        self.kind, self.mixer, self.title = "mp3", None, self.name
+        self.dab = dab = sd.Dab(self.rtl_tcp, audio=lambda data: self._send(self.gen, data) if self.dab is dab else None,
+                                found=self._dab_heard, failed=lambda why: self._dab_failed(dab, why), device=self.device, ppm=self.ppm, nth=self.nth)
+        try:
+            dab.start(c["block"], c["sid"])
+        except ValueError:
+            self._stop()
+            self.spec = None
+            raise
+        self.proc = dab.proc
+
+    def _dab_move(self, spec: dict) -> None:
+        c = self._dab_channel(spec)
+        self.dab.move(c["block"], c["sid"])
+        self.spec, self.error = spec, None
+        self.name = self.title = spec_channels(spec, self.bands)[0]
+        log.info("receiving %s (DAB)", self.name)
+
+    def _dab_channel(self, spec: dict) -> dict:
+        return next(c for c in self.bands[DAB]["channels"] if c["freq"] == spec["freq"])
+
+    def _dab_failed(self, dab, why: str) -> None:
+        if self.dab is dab:
+            log.warning("DAB: %s", why)
+            self.error = why
+
+    def _dab_heard(self, block: str, name: str, heard: dict[int, dict]) -> None:
+        """A block that has been on a while: a station that's new there joins the band, one that has changed its name has it."""
+        import sleepradio_dab as sd
+        with self.lock:
+            self._dab_keep(sd.learn(self.dab_book, block, name, heard))
+
+    def _dab_keep(self, book: dict) -> None:
+        import sleepradio_dab as sd
+        if book == self.dab_book:
+            return
+        self.dab_book = book
+        self.bands[DAB] = {**self.bands[DAB], "channels": sd.channels(book)}
+        if self.dab_file is not None:
+            try:
+                self.dab_file.parent.mkdir(parents=True, exist_ok=True)
+                self.dab_file.write_text(json.dumps({"blocks": book}, indent=1))
+            except OSError as e:
+                log.warning("couldn't keep the DAB stations: %s", e)
+
+    def scan(self) -> None:
+        """Look for DAB stations: the dongle is taken for a minute or two (whoever was listening is let go), and status()
+        says how it's going."""
+        with self.lock:
+            if DAB not in self.bands:
+                raise ValueError("this receiver isn't set up for DAB (--dab)")
+            if self._busy_scanning():
+                raise ValueError("a DAB scan is under way")
+            self.scanning = {"on": True, "says": "Starting", "done": 0, "of": 0, "found": [], "error": None}
+            for lis in self.listeners:
+                lis.dead = True
+            self.listeners = []
+            self.rest()
+            self.error = None
+        threading.Thread(target=self._scan_run, args=(self.scanning,), name="dab-scan", daemon=True).start()
+
+    def _busy_scanning(self) -> bool:
+        return bool(self.scanning and self.scanning["on"])
+
+    def _scan_run(self, state: dict) -> None:
+        import sleepradio_dab as sd
+
+        def say(what: str, done: int, of: int) -> None:
+            state.update(says=what, done=done, of=of)
+        dab = sd.Dab(self.rtl_tcp, audio=lambda data: None, found=lambda *a: None, failed=lambda why: None,
+                     device=self.device, ppm=self.ppm, nth=self.nth)
+        try:
+            self._make_way()
+            got = sd.scan(dab, self.rtl_power, self.gain, say,
+                          found=lambda block, name, heard: state["found"].append({"block": block, "name": name, "stations": len(heard)}))
+            if not got:
+                raise ValueError("no DAB was received: the stations found before are kept as they were")
+            with self.lock:
+                book = self.dab_book
+                for block, (name, heard) in got.items():
+                    book = sd.learn(book, block, name, heard)
+                self._dab_keep(sd.missed(book, {block: set(heard) for block, (_n, heard) in got.items()}))
+        except ValueError as e:
+            state["error"] = str(e)
+        except Exception as e:                        # (whatever it was, the dongle isn't left thinking it's scanning)
+            log.exception("DAB scan")
+            state["error"] = f"it stopped ({e})"
+        finally:
+            dab.stop()
+            time.sleep(0.3)
+            state["on"] = False
+            log.info("DAB scan: %s", state["error"] or f"{sum(b['stations'] for b in state['found'])} stations on {len(state['found'])} blocks")
+
+    def titled(self) -> str:
+        """What's on, for the stream's title: a DAB station says it itself."""
+        dab = self.dab
+        return f"{self.title}: {dab.text}" if dab is not None and dab.text else self.title
 
     def _make_way(self) -> None:
         """Before the dongle is opened: the background jobs that may have it (sondes, the 433 scan) are asked to let go.
@@ -722,6 +849,9 @@ class Receiver:
         tuner, self.tuner = self.tuner, None
         if tuner is not None:
             tuner.stop()
+        dab, self.dab = self.dab, None
+        if dab is not None:
+            dab.stop()
         proc, self.proc = self.proc, None
         if proc is not None:
             proc.terminate()
@@ -852,6 +982,8 @@ class Receiver:
         """One station of a broadcast band (the one it was last on, if none is asked for). Whoever is
         listening to the band stays tuned in while it moves."""
         chans = self.bands[band]["channels"]
+        if not chans:
+            raise ValueError("no DAB stations are known yet: scan for them first (Scan, or POST /scan)")
         if freq is None:
             freq = self.at.get(band) or min((c["freq"] for c in chans), key=lambda hz: abs(hz - FM_START))
         if not any(c["freq"] == freq for c in chans):
@@ -958,7 +1090,7 @@ class Receiver:
                 self.select(spec)
             elif self.spec is None:
                 raise ValueError("nothing is being received: ask for ?band=NAME or ?freq=MHZ")
-            lis = Listener(self.rate)
+            lis = Listener(self.rate, self.kind)
             self.listeners.append(lis)
             return lis
 
@@ -984,13 +1116,17 @@ class Receiver:
             mixer, running = self.mixer, self.proc is not None and self.proc.poll() is None
             spec = self.spec                      # (a station of a broadcast band says which band)
             receiving = {"freq": spec["freq"], "mode": spec["mode"], "band": spec["of"]} if spec and spec.get("of") else spec
-            out = {"receiving": receiving, "name": self.name if self.spec else None, "running": running,
-                   "listeners": len(self.listeners), "title": self.title if self.spec else None, "error": self.error,
+            out = {"receiving": receiving, "name": self.name if self.spec else None, "running": running or self._busy_scanning(),
+                   "listeners": len(self.listeners), "title": self.titled() if self.spec else None, "error": self.error,
                    "rate": self.rate, "skipping": sorted(self.skips), "tunable": list(self.limits),
                    **({"upconverter": self.shift_hz} if self.shift_hz else {}), "ppm": self.ppm, "trim": self.trim_hz,
                    "bands": {k: {"name": b["name"], "channels": len(b["channels"])} for k, b in self.bands.items()}}
             if running and self.tuner is not None:    # (tuned like a rig: /tune moves it; the passband's strength, dB of full scale)
                 out["tunes"], out["level_db"] = True, round(self.tuner.level_db, 1)
+            if self.scanning is not None:
+                out["scan"] = {**self.scanning, "found": list(self.scanning["found"])}
+            if running and self.dab is not None:
+                out["dab"] = {"block": self.dab.block, "snr": self.dab.snr, "text": self.dab.text}
             if running and mixer is not None and self.spec and self.spec.get("mode") != "wfm":
                 out["hold"] = mixer.channels[mixer.hold] if mixer.hold is not None else None
                 on = mixer.current if mixer.current is not None and mixer._open(mixer.current, now) else None
@@ -1050,7 +1186,7 @@ def make_handler(receiver: Receiver):
                 return self._json({"error": str(e)}, 400)
             icy = self.headers.get("Icy-MetaData") == "1"
             self.send_response(200)
-            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Type", "audio/mpeg" if lis.kind == "mp3" else "audio/wav")
             self.send_header("Cache-Control", "no-cache")
             if icy:
                 self.send_header("icy-metaint", str(CHUNK_BYTES))
@@ -1059,7 +1195,7 @@ def make_handler(receiver: Receiver):
             try:
                 # With ICY titles, a title block (or a 0) follows every CHUNK_BYTES of audio,
                 # counted from the first byte -- the WAV header included.
-                buf, said = wav_header(lis.rate), None
+                buf, said = b"" if lis.kind == "mp3" else wav_header(lis.rate), None
                 if not icy:
                     self.wfile.write(buf)
                     buf = b""
@@ -1075,7 +1211,7 @@ def make_handler(receiver: Receiver):
                         buf = b""
                         continue
                     while len(buf) >= CHUNK_BYTES:
-                        title = receiver.title
+                        title = receiver.titled()
                         self.wfile.write(buf[:CHUNK_BYTES] + (b"\0" if title == said else icy_block(title)))
                         buf, said = buf[CHUNK_BYTES:], title
             except (BrokenPipeError, ConnectionResetError, OSError):
@@ -1092,11 +1228,13 @@ def make_handler(receiver: Receiver):
 
         def do_POST(self) -> None:
             path = urlparse(self.path).path
-            if path not in ("/select", "/skip", "/bands", "/hold", "/tune", "/calibrate"):
+            if path not in ("/select", "/skip", "/bands", "/hold", "/tune", "/calibrate", "/scan"):
                 return self._json({"error": "not found"}, 404)
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                if path == "/skip":                   # {"freq": Hz, "on": true | false}
+                if path == "/scan":                   # {}: look for DAB stations (whoever is listening is let go); /status says how it goes
+                    receiver.scan()
+                elif path == "/skip":                   # {"freq": Hz, "on": true | false}
                     receiver.skip(int(body["freq"]), body.get("on", True) is not False)
                 elif path == "/tune":                 # {"freq": Hz or MHz, "mode": "usb" | "lsb" | "cw" | "am"}: either or both
                     receiver.tune(None if body.get("freq") is None else _hz(body["freq"]), body.get("mode"))
@@ -1136,6 +1274,7 @@ def main(argv=None) -> int:
                          "frequency a station of known frequency is found (below: a minus). Once ppm and trim have "
                          "been set from the web side (POST /calibrate: the radio's Calibrate key) those are kept "
                          "in the state directory (calibration.json) and used instead of what's given here")
+    ap.add_argument("--dab", action="store_true", help="DAB digital radio too (its stations are looked for with POST /scan)")
     ap.add_argument("--airband", help="path to rtl_airband")
     ap.add_argument("--background", metavar="URL",
                     help="sleepradio_background.py's address (http://127.0.0.1:8076): it runs jobs on this dongle when nobody "
@@ -1149,7 +1288,8 @@ def main(argv=None) -> int:
     receiver = Receiver(load_bands(args.bands, into=builtin, limits=limits_for(shift)), airband=args.airband, gain=args.gain,
                         ppm=args.ppm, device=args.device, skips_file=args.state / "skip.json", bands_file=args.state / "bands.json",
                         shift_hz=shift, trim_hz=args.trim, calibration_file=args.state / "calibration.json",
-                        nth=(args.port - PORT) % 40, background=args.background)
+                        nth=(args.port - PORT) % 40, background=args.background,
+                        dab=args.dab, dab_file=args.state / "dab.json")
     httpd = ThreadingHTTPServer(("", args.port), make_handler(receiver))
     httpd.daemon_threads = True
     log.info("Sleep Radio receiver on port %d: bands %s", args.port, ", ".join(receiver.bands))
