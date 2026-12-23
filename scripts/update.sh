@@ -53,10 +53,14 @@ echo "verified"
 
 # config.txt (overlays, GPIO) is shared by both slots: bring it up to date
 # if it changed. Written beside the old one and renamed over it, synced.
-BOOT_CFG="$IMAGES/rpi-firmware/config.txt"
-if [ "$(sha256sum < "$BOOT_CFG" | cut -c1-64)" != "$(pi 'sha256sum < /boot/config.txt' | cut -c1-64)" ]; then
+# A radio with another sound board (config/soundboard.py) keeps its board's lines.
+CFG_TMP=$(mktemp -d); trap 'rm -rf "$CFG_TMP"' EXIT
+pi 'cat /boot/config.txt' > "$CFG_TMP/current"
+python3 "$IMAGES/../../app/sleepradiopi/config/soundboard.py" --like "$CFG_TMP/current" \
+	"$IMAGES/rpi-firmware/config.txt" > "$CFG_TMP/new"
+if ! cmp -s "$CFG_TMP/current" "$CFG_TMP/new"; then
 	pi "mount -o remount,rw /boot && cat > /boot/config.new && mv /boot/config.new /boot/config.txt &&
-		sync && mount -o remount,ro /boot" < "$BOOT_CFG"
+		sync && mount -o remount,ro /boot" < "$CFG_TMP/new"
 	echo "config.txt updated"
 fi
 

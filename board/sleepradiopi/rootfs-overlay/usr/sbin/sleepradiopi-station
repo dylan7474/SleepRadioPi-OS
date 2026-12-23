@@ -14,7 +14,8 @@ if ! grep -q ' /data ' /proc/mounts || [ -e $HOME/station.off ]; then
 	exit 0
 fi
 
-mkdir -p $HOME
+# (.cache too: on a new card the start-up chime, run as root, made it first and the station then couldn't write there)
+mkdir -p $HOME/.cache/sleepradiopi
 chown -R radio:radio $HOME
 # Remote access keeps its token + switch here; the web page (user radio) writes
 # them, and /data itself is root's, so the folder has to exist and be radio's.

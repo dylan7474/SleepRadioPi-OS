@@ -11,7 +11,9 @@ the image README's [Roadmap](../../README.md#roadmap) (keep the two in step).
   when shared, and Other radios shows counts, status and progress for each.
   What's shared is chosen item by item (the settings in four groups), with
   warnings where one item needs another, syncing can be paused, places in
-  books and podcasts can be shared, and the window lists the recent syncs.
+  books and podcasts can be shared, and the window lists the recent syncs. A
+  long copy's count now goes on from one sync to the next (it used to start
+  again every few minutes).
   (1.9.103, 2026-11-18: fingerprints first, only what differs is sent, and a music list that differs waits
   while a radio plays -- the full exchange every few minutes caused gaps in Nightingale's sound.)
   Still to do: a radio with a web password pairing with its partners (today
@@ -79,6 +81,9 @@ the image README's [Roadmap](../../README.md#roadmap) (keep the two in step).
   under the knob, a hold keeps going; the knob stays as the indicator, click / scroll as before)
 - **Aircraft in 3D** (DONE 2026-11-17, 1.9.92: a Flat / 3D switch above the Aircraft scope; the 3D view stands each
   aircraft on a stalk over the map with its recent path; the Aircraft window now updates itself while it's open)
+- **More looks for the desktop page** (DONE 2026-12-23: Walnut, Seaside, Newsprint, Bold, Bedside and Phosphor
+  beside Light and Dark, in the menu at the top right. Could follow: a look for the day and one for the night
+  under *Follow the radio*; the same looks on the phone's page.)
 - **Radio styles, the knob as an on/off switch, and the Dial** (DONE 2026-12-21, 1.9.109-1.9.112: Settings → This
   radio → Style (Buttons, Selector, Knob only: simple, Knob only: tuning); the knob turned to 0 is off with an old
   radio's switch click, up from 0 plays; on a tuning radio a press or a left-right-left twist tunes, a click a station,

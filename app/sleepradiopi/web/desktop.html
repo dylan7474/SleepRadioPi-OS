@@ -24,6 +24,14 @@
     --plate: #fbfaf7; --plate-line: #ddd7ca; --plate-ground: #efece5; --engrave: #8a8474;
     --key: linear-gradient(180deg, #ffffff, #ebe7de); --key-line: #cfc8b8; --key-ink: #4d493f;
     --groove: #d8d2c4; --field: #f4f1ea;
+    /* the radio itself, its amber window and the folders: the same in light and dark, each look below has its own */
+    --amber-hi: #f7c86d; --amber-edge: #ffe3a6; --needle: var(--red); --red-ink: #fff;
+    --dial-hi: #fff4d6; --dial-mid: #f7d891; --dial-lo: var(--amber); --dial-edge: var(--amber-deep);
+    --case-dim: #6b6558; --case-faint: #7b7568; --case-label: #4d493f; --case-mark: #8a8474; --case-hi: #fff; --handle: #cfc7b4;
+    --knob-hi: #5b86d6; --knob-lo: #1d3d7c; --knob-mark: #fff; --grille: #9b9483;
+    --back: #e2dccd; --back-2: #d8d1c0; --mod: #f2ede2; --mod-line: #c9c1ae; --find: #fbf8f1;
+    --fold-a: #f5c46b; --fold-b: #d99a35; --fold-tab: #e8ad4c; --fold-edge: #ffe2a4; --fold-pic: #7d4f10; --fold-press: #ffe9b8b0;
+    --desk-ink: var(--ink); --desk-dim: var(--dim);
     --display: "Futura", "Century Gothic", "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
     --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -55,6 +63,96 @@
     --groove: #11141f; --field: #161a28;
     color-scheme: dark;
   }
+  /* more looks (the menu at the top right), each a whole set of the same tokens: only colours, materials and lettering, never the layout */
+  :root[data-theme="walnut"] {   /* a wooden cabinet, cream dial, brass */
+    --amber-hi: #efc067; --case-dim: #e6cfa6; --fold-a: #dcb06a; --fold-b: #b17f38; --knob-hi: #ecd08c; --knob-lo: #7d5a22; --grille: #2c190c;
+    --desk: #3b2618; --desk-2: #4a3120; --ray: #ffffff09; --glow: #6b4629; --win: #f3e8d3; --win-2: #eadcc1; --line: #c9b28c; --title: #dcc7a0;
+    --stripe-a: #cbb186; --stripe-b: #e2d0ad; --ink: #2e1d10; --dim: #67503a; --faint: #927a5e; --amber: #d99a35; --amber-ink: #241402;
+    --amber-deep: #a86e1c; --blue: #2f5f8f; --red: #a83c26; --green: #4c7a45; --case: #7a4e2c; --case-ink: #fbf0db; --case-line: #5a371d;
+    --knob: #c49a4c; --menubar: #2a1a0fee; --menubar-line: #170d06; --label-shadow: 0 1px 2px #000c; --label-bg: transparent; --zebra: #5a371d0a;
+    --hover: #5a371d17; --lane: #5a371d12; --toast: #2a1a0ff2; --toast-ink: #f7ead2; --shadow: #0008; --close: #c9b28c; --plate: #f8efdd;
+    --plate-line: #d3bf9b; --plate-ground: #e8d9bc; --engrave: #7b6244; --key: linear-gradient(180deg,#fff8e8,#e6d5b3); --key-line: #bfa67c;
+    --key-ink: #4b3420; --groove: #c9b48d; --field: #fbf4e4; color-scheme: light; --amber-edge: #ffe0a0; --dial-hi: #fff1cf; --dial-mid: #f3d28d;
+    --case-faint: #ead3aa; --case-label: #f4e4c6; --case-mark: #d9bf92; --case-hi: #b98052; --handle: #c49a4c; --knob-mark: #3a2208; --back: #6b4524;
+    --back-2: #573519; --mod: #7a5130; --mod-line: #a37a4c; --find: #563518; --fold-tab: #c8994f; --fold-edge: #f0cf94; --fold-pic: #4f3009;
+    --fold-press: #f0cf94a0; --desk-ink: #f7ead2; --desk-dim: #dcc7a0; --red-ink: #fff; --needle: var(--red); --dial-lo: var(--amber);
+    --dial-edge: var(--amber-deep);
+  }
+  :root[data-theme="bedside"] {   /* nearly black, dim warm amber, nothing blue */
+    --amber-hi: #d68a3a; --case-dim: #b07c4d; --fold-a: #8a5a2c; --fold-b: #5e3a1a; --knob-hi: #94602f; --knob-lo: #2e1a0b; --grille: #7a532f;
+    --desk: #0a0705; --desk-2: #120c08; --ray: #ff9a3c05; --glow: #1d110a; --win: #140e0a; --win-2: #1c140e; --line: #33241a; --title: #1f1610;
+    --stripe-a: #2a1d14; --stripe-b: #1f1610; --ink: #d39a62; --dim: #a37448; --faint: #73502f; --amber: #c97a2b; --amber-ink: #140a02;
+    --amber-deep: #8f531a; --blue: #b0753f; --red: #d8694a; --green: #a98a4a; --case: #241810; --case-ink: #d39a62; --case-line: #3a281b;
+    --knob: #6b4322; --menubar: #080503f2; --menubar-line: #000; --label-shadow: 0 1px 2px #000; --label-bg: transparent; --zebra: #ff9a3c06;
+    --hover: #ff9a3c12; --lane: #0006; --toast: #1c140ef2; --toast-ink: #d39a62; --shadow: #000c; --close: #73502f; --plate: #19110c;
+    --plate-line: #33241a; --plate-ground: #100b07; --engrave: #94683f; --key: linear-gradient(180deg,#2a1c12,#1e140d); --key-line: #402c1d;
+    --key-ink: #c98f59; --groove: #0a0604; --field: #0f0a07; color-scheme: dark; --amber-edge: #e09a4c; --dial-hi: #dc9a55; --dial-mid: #cf8540;
+    --case-faint: #bd8a5a; --case-label: #c48c57; --case-mark: #94683f; --case-hi: #4a3322; --handle: #6b4322; --knob-mark: #e6b27c; --back: #1c130c;
+    --back-2: #120b07; --mod: #26190f; --mod-line: #4a3322; --find: #120b07; --fold-tab: #744720; --fold-edge: #a8713a; --fold-pic: #1c0e04;
+    --fold-press: #a8713a80; --desk-ink: var(--ink); --desk-dim: var(--dim); --red-ink: #140a02; --needle: #3a1204; --dial-lo: var(--amber);
+    --dial-edge: var(--amber-deep);
+  }
+  :root[data-theme="bold"] {   /* the strongest contrast, thick lines */
+    --amber-hi: #ffd400; --case-dim: #fff; --fold-a: #ffd400; --fold-b: #ffd400; --knob-hi: #ffe766; --knob-lo: #b89a00; --grille: #fff; --desk: #000;
+    --desk-2: #111; --ray: #ffffff0a; --glow: #1c1c1c; --win: #000; --win-2: #141414; --line: #fff; --title: #1a1a1a; --stripe-a: #333;
+    --stripe-b: #1a1a1a; --ink: #fff; --dim: #e2e2e2; --faint: #bdbdbd; --amber: #ffd400; --amber-ink: #000; --amber-deep: #ffd400; --blue: #7db8ff;
+    --red: #ff9c8a; --green: #a8f0c0; --case: #111; --case-ink: #fff; --case-line: #fff; --knob: #ffd400; --menubar: #000; --menubar-line: #fff;
+    --label-shadow: none; --label-bg: #000; --zebra: #ffffff12; --hover: #ffffff2e; --lane: #ffffff14; --toast: #ffd400; --toast-ink: #000;
+    --shadow: #000; --close: #fff; --plate: #000; --plate-line: #fff; --plate-ground: #0d0d0d; --engrave: #e2e2e2;
+    --key: linear-gradient(180deg,#1f1f1f,#1f1f1f); --key-line: #fff; --key-ink: #fff; --groove: #333; --field: #000; color-scheme: dark;
+    --amber-edge: #fff; --dial-hi: #ffe766; --dial-mid: #ffd400; --case-faint: #fff; --case-label: #fff; --case-mark: #fff; --case-hi: #fff;
+    --handle: #fff; --knob-mark: #000; --back: #111; --back-2: #000; --mod: #1f1f1f; --mod-line: #fff; --find: #000; --fold-tab: #ffd400;
+    --fold-edge: #fff; --fold-pic: #000; --fold-press: #0000; --desk-ink: var(--ink); --desk-dim: var(--dim); --red-ink: #000; --needle: #000;
+    --dial-lo: var(--amber); --dial-edge: var(--amber-deep);
+  }
+  :root[data-theme="seaside"] {   /* 1950s mint and cream */
+    --amber-hi: #f9b795; --case-dim: #4f6b66; --fold-a: #f7b48f; --fold-b: #e58a60; --knob-hi: #6cc0ba; --knob-lo: #165a56; --grille: #8aa29c;
+    --desk: #a9d3cb; --desk-2: #97c6bd; --ray: #ffffff3a; --glow: #d3ece5; --win: #fdfbf4; --win-2: #f1f3ea; --line: #b9cfc7; --title: #dcebe4;
+    --stripe-a: #c3dcd3; --stripe-b: #e8f3ee; --ink: #1f3936; --dim: #4f6b66; --faint: #7d9691; --amber: #f0895f; --amber-ink: #331004;
+    --amber-deep: #c25a30; --blue: #1f7391; --red: #c2402c; --green: #2f8062; --case: #f7efdc; --case-ink: #1f3936; --case-line: #d6cbb0;
+    --knob: #2c8c86; --menubar: #fdfbf4e8; --menubar-line: #8fb8ae; --label-shadow: 0 1px 0 #ffffffa0; --label-bg: #fdfbf4cc; --zebra: #1f39360a;
+    --hover: #1f393614; --lane: #1f39360c; --toast: #1f3936f0; --toast-ink: #fdfbf4; --shadow: #1f393626; --close: #b9cfc7; --plate: #fffdf7;
+    --plate-line: #cddcd5; --plate-ground: #e9f1ec; --engrave: #64807a; --key: linear-gradient(180deg,#fff,#e3eee9); --key-line: #b5ccc4;
+    --key-ink: #2f4d48; --groove: #c5d9d2; --field: #f3f8f5; color-scheme: light; --amber-edge: #ffd9c5; --dial-hi: #fff3ea; --dial-mid: #fbcdb4;
+    --case-faint: #5b7771; --case-label: #2f4d48; --case-mark: #64807a; --case-hi: #fff; --handle: #8fb8ae; --knob-mark: #fff; --back: #e6e0ca;
+    --back-2: #d6d3bd; --mod: #fbf6e8; --mod-line: #bfc3ac; --find: #fffdf7; --fold-tab: #ee9e75; --fold-edge: #ffd9c5; --fold-pic: #6b2a10;
+    --fold-press: #ffd9c5a0; --desk-ink: var(--ink); --desk-dim: #36544f; --red-ink: #fff; --needle: #7a1608; --dial-lo: var(--amber);
+    --dial-edge: var(--amber-deep);
+  }
+  :root[data-theme="newsprint"] {   /* ink on paper */
+    --amber-hi: #4a463d; --case-dim: #4d493f; --fold-a: #8b8473; --fold-b: #5e584b; --knob-hi: #77705f; --knob-lo: #0d0c0a; --grille: #6d6757;
+    --desk: #e9e4d6; --desk-2: #ddd7c6; --ray: #00000008; --glow: #f6f2e7; --win: #fbf8ef; --win-2: #f1ecdf; --line: #8d8778; --title: #efeadc;
+    --stripe-a: #cfc8b6; --stripe-b: #f3efe3; --ink: #171511; --dim: #4d493f; --faint: #7b7567; --amber: #2a2721; --amber-ink: #fbf8ef;
+    --amber-deep: #171511; --blue: #3b3a55; --red: #8e2416; --green: #3f5a3a; --case: #f6f2e7; --case-ink: #171511; --case-line: #8d8778;
+    --knob: #2a2721; --menubar: #fbf8eff0; --menubar-line: #171511; --label-shadow: none; --label-bg: #fbf8efd9; --zebra: #00000008;
+    --hover: #00000012; --lane: #0000000c; --toast: #171511f2; --toast-ink: #fbf8ef; --shadow: #17151126; --close: #8d8778; --plate: #fdfbf4;
+    --plate-line: #b3ac9b; --plate-ground: #efeadc; --engrave: #5e594d; --key: linear-gradient(180deg,#fdfbf4,#f1ecdf); --key-line: #8d8778;
+    --key-ink: #2a2721; --groove: #cfc8b6; --field: #fdfbf4; --display: "Playfair Display","Bodoni 72","Didot","Georgia",serif;
+    --body: "Georgia","Iowan Old Style","Liberation Serif",serif; color-scheme: light; --amber-edge: #77705f; --dial-hi: #fffdf6; --dial-mid: #f1ecdf;
+    --dial-lo: #ddd7c6; --dial-edge: #bdb6a4; --case-faint: #5e594d; --case-label: #2a2721; --case-mark: #5e594d; --case-hi: #fff; --handle: #8d8778;
+    --knob-mark: #fff; --back: #e9e4d6; --back-2: #dcd6c5; --mod: #fbf8ef; --mod-line: #8d8778; --find: #fffdf6; --fold-tab: #7a7363;
+    --fold-edge: #a8a18f; --fold-pic: #fbf8ef; --fold-press: #0000; --desk-ink: var(--ink); --desk-dim: var(--dim); --red-ink: #fff; --needle: #fbf8ef;
+  }
+  :root[data-theme="phosphor"] {   /* an old green screen */
+    --amber-hi: #c4ff8f; --case-dim: #5fd38a; --fold-a: #2f9c56; --fold-b: #1c6a38; --knob-hi: #5fd38a; --knob-lo: #0d3a1e; --grille: #4fc27a;
+    --desk: #030a05; --desk-2: #06140a; --ray: #4dff8806; --glow: #0a2212; --win: #05100a; --win-2: #0a1a10; --line: #1f5a35; --title: #0c2415;
+    --stripe-a: #14381f; --stripe-b: #0c2415; --ink: #7dffa8; --dim: #4fc27a; --faint: #358655; --amber: #a6ff5e; --amber-ink: #041006;
+    --amber-deep: #6fd02f; --blue: #6fe8d8; --red: #ffb27a; --green: #7dffa8; --case: #0a1a10; --case-ink: #7dffa8; --case-line: #1f5a35;
+    --knob: #2a8a4c; --menubar: #020603f5; --menubar-line: #1f5a35; --label-shadow: 0 0 6px #4dff8855; --label-bg: transparent; --zebra: #4dff8808;
+    --hover: #4dff8818; --lane: #0006; --toast: #0c2415f5; --toast-ink: #a8ffc6; --shadow: #000c; --close: #4fc27a; --plate: #07150c;
+    --plate-line: #1f5a35; --plate-ground: #040c07; --engrave: #4fc27a; --key: linear-gradient(180deg,#0f2b18,#0a1f12); --key-line: #2a7345;
+    --key-ink: #7dffa8; --groove: #020603; --field: #030a05; --display: ui-monospace,"JetBrains Mono","Fira Code",Menlo,monospace;
+    --body: ui-monospace,"JetBrains Mono","Fira Code",Menlo,monospace; color-scheme: dark; --amber-edge: #dcffb8; --dial-hi: #dcffb8;
+    --dial-mid: #b9ff86; --case-faint: #4fc27a; --case-label: #6fe89a; --case-mark: #4fc27a; --case-hi: #2a7345; --handle: #2a8a4c;
+    --knob-mark: #d8ffe4; --back: #0a1a10; --back-2: #05100a; --mod: #0f2b18; --mod-line: #2a7345; --find: #030a05; --fold-tab: #27834a;
+    --fold-edge: #5fd38a; --fold-pic: #031207; --fold-press: #5fd38a60; --desk-ink: var(--ink); --desk-dim: var(--dim); --red-ink: #1c0c02;
+    --needle: #0a3a06; --dial-lo: var(--amber); --dial-edge: var(--amber-deep);
+  }
+  :root[data-theme="walnut"] .menubar { --ink: #f3e8d3; --dim: #d8c19a; --win: #3b2618; --line: #7d5a3a; --hover: #ffffff1a; color: var(--ink); }
+  :root[data-theme="walnut"] .radio:not(.back) { background: repeating-linear-gradient(92deg, #0000 0 7px, #3a200f1c 7px 9px, #0000 9px 17px, #ffd9a00d 17px 19px),
+                                                 linear-gradient(180deg, #85552f, #66401f); }   /* the grain */
+  :root[data-theme="newsprint"] .icon.nowon::after { background-color: #fbf8ef; outline: 2px solid var(--ink); }   /* (its bars are dark ink: on paper) */
+  :root[data-theme="bold"] .radio, :root[data-theme="bold"] .dialpop { outline: 2px solid #fff; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { height: 100%; }
@@ -77,7 +175,7 @@
   .proto { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--amber-deep); border: 1px solid #e9a23a77; border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
   .hear { font: inherit; font-size: 12px; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; cursor: pointer; white-space: nowrap; }
   .hear:hover { color: var(--ink); background: var(--hover); }
-  .hear.on { color: #fff; background: var(--red); border-color: var(--red); }
+  .hear.on { color: var(--red-ink); background: var(--red); border-color: var(--red); }
   .hear.busy { opacity: .6; }
   .onair { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--red); white-space: nowrap; }
   .onair::before { content: "● "; }
@@ -95,9 +193,10 @@
   .icon { position: absolute; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 2px;
           border-radius: 8px; touch-action: none; cursor: default; }
   .icon .lbl { font-size: 12px; line-height: 1.25; text-align: center; max-width: 94px; padding: 1px 5px; border-radius: 4px;
-               display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: var(--label-shadow); background: var(--label-bg); }
-  .icon .sub { font-size: 10.5px; color: var(--dim); margin-top: -3px; text-align: center; max-width: 94px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .icon.sel .lbl { background: var(--amber); color: var(--amber-ink); text-shadow: none; }
+               display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: var(--label-shadow); background: var(--label-bg); color: var(--desk-ink); }
+  .grid .icon .lbl { color: inherit; text-shadow: none; background: none; }
+  .icon .sub { font-size: 10.5px; color: var(--desk-dim); margin-top: -3px; text-align: center; max-width: 94px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon.sel .lbl, .grid .icon.sel .lbl { background: var(--amber); color: var(--amber-ink); text-shadow: none; }
   .themebtn { border: 1px solid var(--line); background: var(--win); color: var(--ink); border-radius: 99px; padding: 1px 8px; font: 12px var(--body); }
   .icon.sel .glyph { filter: brightness(1.15); }
   .icon.over .glyph { outline: 2px solid var(--blue); outline-offset: 3px; }
@@ -107,7 +206,7 @@
     box-shadow: 0 2px 6px var(--shadow); }   /* playing now: the level bars, on whatever stands for it */
   .icon.alias .glyph::after { content: "↗"; position: absolute; left: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 4px;
                                background: #fff; color: #000; font: 700 11px/16px var(--body); text-align: center; }
-  .grid .icon, .grid .icon.alias { position: relative; }
+  .grid .icon, .grid .icon.alias { position: relative; } .grid .icon .sub { color: var(--dim); }
 
   /* glyphs, one look per kind of thing */
   .glyph { width: 60px; height: 60px; position: relative; flex: none; }
@@ -121,7 +220,7 @@
   .g-live.old svg { opacity: .45; }
   .g-live.quiet::before { background: linear-gradient(180deg, #d8d2c2, #a9a290); color: #3d382c; }
   .icon .wbadge { position: absolute; top: 2px; right: 16px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--red);
-                  color: #fff; font: 700 11px/20px var(--display); text-align: center; box-shadow: 0 2px 5px #0006; z-index: 3; pointer-events: none; }
+                  color: var(--red-ink); font: 700 11px/20px var(--display); text-align: center; box-shadow: 0 2px 5px #0006; z-index: 3; pointer-events: none; }
   /* alerts without relying on colour: a thick outline + a triangle and the word ALERT; pulses slowly (1 a second) until seen */
   .icon.alerting .glyph { outline: 4px solid var(--ink); outline-offset: 3px; border-radius: 8px; }
   .icon .atag { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); padding: 0 7px; height: 18px; border-radius: 3px; background: var(--ink); color: var(--win);
@@ -188,10 +287,10 @@
   .menubar .opill.alerting { border-width: 3px; border-color: var(--ink); min-width: min(230px, 30vw); }
   .menubar .opill small { color: var(--dim); font-weight: 500; }
   .menubar .opill span { overflow: hidden; text-overflow: ellipsis; }
-  .g-folder { background: linear-gradient(180deg, #f5c46b, #d99a35); border-radius: 4px 8px 8px 8px; margin-top: 6px; height: 50px;
-              box-shadow: 0 3px 8px #0008, inset 0 1px 0 #ffe2a4; display: grid; place-items: center; color: #6b4410; font: 700 20px var(--display); }
-  .g-folder::before { content: ""; position: absolute; left: 0; top: -7px; width: 26px; height: 9px; background: #e8ad4c; border-radius: 4px 4px 0 0; }
-  .g-folder svg { width: 50%; height: auto; margin-top: 3px; color: #8d5a12; opacity: .8; filter: drop-shadow(0 1px 0 #ffe9b8b0); }   /* pressed in */
+  .g-folder { background: linear-gradient(180deg, var(--fold-a), var(--fold-b)); border-radius: 4px 8px 8px 8px; margin-top: 6px; height: 50px;
+              box-shadow: 0 3px 8px #0008, inset 0 1px 0 var(--fold-edge); display: grid; place-items: center; color: var(--fold-pic); font: 700 20px var(--display); }
+  .g-folder::before { content: ""; position: absolute; left: 0; top: -7px; width: 26px; height: 9px; background: var(--fold-tab); border-radius: 4px 4px 0 0; }
+  .g-folder svg { width: 50%; height: auto; margin-top: 3px; color: var(--fold-pic); opacity: .85; filter: drop-shadow(0 1px 0 var(--fold-press)); }   /* pressed in */
   .g-album { border-radius: 3px; background: linear-gradient(135deg, hsl(var(--h) 55% 50%), hsl(calc(var(--h) + 40) 55% 28%));
              box-shadow: 0 4px 10px #000a; display: grid; place-items: end start; padding: 5px; color: #fff; font: 700 13px/1 var(--display); letter-spacing: .03em; overflow: visible; }
   .g-album::before { content: ""; position: absolute; right: -9px; top: 4px; width: 52px; height: 52px; border-radius: 50%; z-index: -1;
@@ -201,9 +300,9 @@
   .g-track::after { content: ""; position: absolute; inset: 21px; border-radius: 50%; background: radial-gradient(circle, #111 0 12%, hsl(var(--h) 60% 55%) 13%); }
   .g-station { border-radius: 9px; background: var(--case); box-shadow: 0 4px 10px #000a; overflow: hidden; }
   .g-station::before { content: attr(data-short); position: absolute; left: 6px; right: 6px; top: 6px; height: 17px; border-radius: 4px;
-                       background: linear-gradient(180deg, #f7c86d, var(--amber-deep)); color: var(--amber-ink); font: 700 10px/17px var(--display); text-align: center; letter-spacing: .05em; }
+                       background: linear-gradient(180deg, var(--amber-hi), var(--amber-deep)); color: var(--amber-ink); font: 700 10px/17px var(--display); text-align: center; letter-spacing: .05em; }
   .g-station::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 7px; height: 26px; border-radius: 4px;
-                      background: radial-gradient(circle, #8a8474 1.3px, transparent 1.6px) 0 0 / 6px 6px; }
+                      background: radial-gradient(circle, var(--grille) 1.3px, transparent 1.6px) 0 0 / 6px 6px; }
   .g-podcast { border-radius: 50%; background: radial-gradient(circle, #fff 0 9%, hsl(var(--h) 45% 55%) 10% 24%, hsl(var(--h) 40% 35%) 25% 38%, hsl(var(--h) 45% 48%) 39% 52%, hsl(var(--h) 40% 30%) 53%);
                box-shadow: 0 4px 10px #000a; }
   .g-episode { border-radius: 10px; background: linear-gradient(160deg, hsl(var(--h) 40% 45%), hsl(var(--h) 40% 25%)); box-shadow: 0 4px 10px #000a;
@@ -226,7 +325,7 @@
   .tsect .grid { padding: 4px 0; min-height: 0; }
   .tbody.over { outline: 2px dashed var(--blue); outline-offset: -6px; }
   .g-list { border-radius: 12px; background: linear-gradient(160deg, #6fa8bd, #3f6f82); box-shadow: 0 4px 10px #000a; display: grid; place-items: center; color: #fff; font: 700 18px var(--display); }
-  .g-show { border-radius: 10px; background: linear-gradient(180deg, #f7c86d, var(--amber-deep)); box-shadow: 0 4px 10px #000a; color: var(--amber-ink);
+  .g-show { border-radius: 10px; background: linear-gradient(180deg, var(--amber-hi), var(--amber-deep)); box-shadow: 0 4px 10px #000a; color: var(--amber-ink);
             display: grid; place-items: center; font: 700 9px/1.1 var(--display); letter-spacing: .14em; text-align: center; }
   .g-trash { width: 46px; height: 56px; }
   .g-trash::before { content: ""; position: absolute; left: 3px; right: 3px; top: 10px; bottom: 0; border-radius: 3px 3px 7px 7px;
@@ -466,20 +565,20 @@
 
   /* the radio on the desktop */
   .radio { position: absolute; width: 290px; background: var(--case); color: var(--case-ink); border-radius: 18px; padding: 12px 14px 14px;
-           box-shadow: 0 22px 50px var(--shadow), 0 0 0 1px #0000001a, inset 0 -4px 0 #0000001a, inset 0 2px 0 #fff; touch-action: none; }
-  .radio .handle { position: absolute; left: 50%; top: -12px; width: 120px; height: 16px; transform: translateX(-50%); border: 5px solid #cfc7b4; border-bottom: 0; border-radius: 12px 12px 0 0; }
-  .rdial { position: relative; height: 70px; border-radius: 9px; background: linear-gradient(180deg, #f7c86d, var(--amber) 55%, var(--amber-deep));
-           color: var(--amber-ink); padding: 7px 10px; box-shadow: inset 0 1px 0 #ffe3a6, inset 0 -2px 6px #0003; overflow: hidden; }
-  .rdial.over { box-shadow: 0 0 0 3px var(--blue), inset 0 1px 0 #ffe3a6; }
+           box-shadow: 0 22px 50px var(--shadow), 0 0 0 1px #0000001a, inset 0 -4px 0 #0000001a, inset 0 2px 0 var(--case-hi); touch-action: none; }
+  .radio .handle { position: absolute; left: 50%; top: -12px; width: 120px; height: 16px; transform: translateX(-50%); border: 5px solid var(--handle); border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .rdial { position: relative; height: 70px; border-radius: 9px; background: linear-gradient(180deg, var(--amber-hi), var(--amber) 55%, var(--amber-deep));
+           color: var(--amber-ink); padding: 7px 10px; box-shadow: inset 0 1px 0 var(--amber-edge), inset 0 -2px 6px #0003; overflow: hidden; }
+  .rdial.over { box-shadow: 0 0 0 3px var(--blue), inset 0 1px 0 var(--amber-edge); }
   .rdial small { font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; opacity: .75; display: block; }
   .rdial b { font: 700 15px/1.2 var(--display); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rdial em { font-style: normal; font-size: 11.5px; opacity: .85; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rdial .scale { position: absolute; left: 10px; right: 10px; bottom: 6px; height: 6px; border-bottom: 1px solid #23170355;
                   background: repeating-linear-gradient(90deg, #23170355 0 1px, transparent 1px 8px) bottom / 100% 4px no-repeat; }
-  .rdial .needle { position: absolute; bottom: 3px; top: 38px; width: 2px; background: var(--red); left: 20%; transition: left .8s cubic-bezier(.3,1.4,.5,1); }
+  .rdial .needle { position: absolute; bottom: 3px; top: 38px; width: 2px; background: var(--needle); left: 20%; transition: left .8s cubic-bezier(.3,1.4,.5,1); }
   /* the tuning dial (a "Knob only: tuning" radio): an old radio's backlit scale, its stations marked along it */
   .tdial { position: relative; height: 78px; margin-top: 11px; border-radius: 9px; overflow: hidden; touch-action: none;
-           background: radial-gradient(120% 140% at 50% 55%, #fff4d6 0%, #f7d891 45%, var(--amber) 85%, var(--amber-deep));
+           background: radial-gradient(120% 140% at 50% 55%, var(--dial-hi) 0%, var(--dial-mid) 45%, var(--dial-lo) 85%, var(--dial-edge));
            color: #3a2a10; box-shadow: inset 0 1px 0 #fff3cf, inset 0 -2px 8px #0004, inset 0 0 0 1px #0000001f; }
   .tdial.over { box-shadow: 0 0 0 3px var(--blue), inset 0 1px 0 #fff3cf; }
   .tdial .band { position: absolute; left: 8px; top: 4px; font: 700 8.5px var(--display); letter-spacing: .18em; opacity: .55; }
@@ -513,7 +612,7 @@
   .dialpop .dphead b { font: 700 13px var(--display); flex: 1; }
   .dialpop .dphead button { border: 0; border-radius: 7px; background: #0000000f; padding: 3px 9px; font: 700 13px var(--display); cursor: pointer; color: inherit; }
   .dialpop .dphead button:hover { background: #0000001f; }
-  .dialpop .dphead .zl { font-size: 11px; color: #7b7568; min-width: 38px; text-align: center; }
+  .dialpop .dphead .zl { font-size: 11px; color: var(--case-faint); min-width: 38px; text-align: center; }
   .tdial.big { height: calc(150px * var(--dz, 1)); border-radius: 12px; }
   .tdial.big .band { font-size: calc(11px * var(--dz, 1)); left: 12px; top: 8px; }
   .tdial.big .nums { font-size: calc(11px * var(--dz, 1)); top: 8px; padding-left: calc(90px * var(--dz, 1)); }
@@ -524,12 +623,12 @@
   .tdial.big .mark.up::after { height: 10px; } .tdial.big .mark.down::after { height: 18px; }
   .tdial.big .tneedle { top: 26px; bottom: 10px; width: 3px; margin-left: -1.5px; }
   .tdial.big .empty { top: calc(50% + 22px); font-size: 13px; }
-  .dialrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 10.5px; color: #6b6558; flex-wrap: wrap; }
-  .dialrow .hint { flex-basis: 100%; font-size: 10px; color: #7b7568; line-height: 13px; }
+  .dialrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 10.5px; color: var(--case-dim); flex-wrap: wrap; }
+  .dialrow .hint { flex-basis: 100%; font-size: 10px; color: var(--case-faint); line-height: 13px; }
   .dialsel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin-top: 10px; padding: 10px 12px; border-radius: 10px;
              background: #fffaf0; color: #2b2a26; box-shadow: inset 0 0 0 1px #0000001a; font-size: 12px; }
   .dialsel b { flex-basis: 100%; font: 700 13px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dialsel label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: #5d574b; letter-spacing: .02em; }
+  .dialsel label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: var(--case-dim); letter-spacing: .02em; }
   .dialsel select { font: 13px var(--ui, inherit); min-width: 150px; padding: 4px 6px; border-radius: 7px; color-scheme: light;
                     background: #fff; color: #1f1e1b; border: 1px solid #b9b2a2; }
   .dialsel select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
@@ -537,14 +636,14 @@
   /* the radio's own: a slim scale with a round magnifying lens over the station under the needle */
   .tlens { position: relative; height: 74px; margin-top: 10px; cursor: pointer; }
   .tlens .strip { position: absolute; left: 0; right: 0; top: 22px; height: 30px; border-radius: 7px;
-                  background: linear-gradient(180deg, #f7d891, var(--amber) 70%, var(--amber-deep)); box-shadow: inset 0 1px 0 #fff3cf, inset 0 -2px 5px #0003;
+                  background: linear-gradient(180deg, var(--dial-mid), var(--dial-lo) 70%, var(--dial-edge)); box-shadow: inset 0 1px 0 #fff3cf, inset 0 -2px 5px #0003;
                   overflow: hidden; }
   .tlens .strip::before { content: ""; position: absolute; left: 6px; right: 6px; top: 19px; height: 6px; border-top: 1px solid #3a2a1055;
                   background: repeating-linear-gradient(90deg, #3a2a1066 0 1px, transparent 1px 5px) top / 100% 4px no-repeat; }
   .tlens .side { position: absolute; top: 26px; width: 34%; font: 600 9px var(--display); color: #3a2a10b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tlens .side.l { left: 8px; } .tlens .side.r { right: 8px; text-align: right; }
   .tlens .glass { position: absolute; left: 50%; top: 0; width: 74px; height: 74px; margin-left: -37px; border-radius: 50%; overflow: hidden;
-                  background: radial-gradient(circle at 50% 50%, #fff6dc, #f9dc96 62%, #e9b558);
+                  background: radial-gradient(circle at 50% 50%, var(--dial-hi), var(--dial-mid) 62%, var(--dial-lo));
                   box-shadow: 0 0 0 3px #4b4f57, 0 0 0 5px #a8adb5, 0 5px 12px #0006, inset 0 -6px 12px #0003; }
   .tlens .glass::before { content: ""; position: absolute; left: 4px; right: 4px; top: 40px; height: 10px; border-top: 1px solid #3a2a1088;
                   background: repeating-linear-gradient(90deg, #3a2a10aa 0 1px, transparent 1px 7px) top / 100% 6px no-repeat; }
@@ -557,17 +656,17 @@
   .tlens .gneedle { position: absolute; left: 50%; top: 36px; bottom: 4px; width: 2px; margin-left: -1px; background: var(--red); box-shadow: 0 0 5px #ff3b1f99; }
   .tlens .gneedle.idle { opacity: .35; }
   .tlens.tuning .glass { box-shadow: 0 0 0 3px #4b4f57, 0 0 0 5px #ff9a4d, 0 0 16px #ffb15a, inset 0 -6px 12px #0003; }
-  .tlens .opn { position: absolute; right: 2px; top: 0; font: 700 9.5px var(--display); color: #6b6558; }
+  .tlens .opn { position: absolute; right: 2px; top: 0; font: 700 9.5px var(--display); color: var(--case-dim); }
   .tlens:hover .opn { color: #2b2a26; text-decoration: underline; }
   .rface { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 11px; }
-  .grille { height: 64px; border-radius: 50%; background: radial-gradient(circle, #9b9483 1.5px, transparent 1.8px) 0 0 / 7px 7px; opacity: .9; }
-  .knob { width: 66px; height: 66px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #5b86d6, var(--knob) 55%, #1d3d7c);
+  .grille { height: 64px; border-radius: 50%; background: radial-gradient(circle, var(--grille) 1.5px, transparent 1.8px) 0 0 / 7px 7px; opacity: .9; }
+  .knob { width: 66px; height: 66px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, var(--knob-hi), var(--knob) 55%, var(--knob-lo));
           box-shadow: 0 4px 10px #0006, inset 0 0 0 4px #ffffff1a; position: relative; display: block; margin: 0 auto; }
-  .knob::after { content: ""; position: absolute; left: 32px; top: 8px; width: 3px; height: 18px; border-radius: 2px; background: #fff; transform-origin: 1.5px 25px; transform: rotate(var(--rot, 0deg)); }
+  .knob::after { content: ""; position: absolute; left: 32px; top: 8px; width: 3px; height: 18px; border-radius: 2px; background: var(--knob-mark); transform-origin: 1.5px 25px; transform: rotate(var(--rot, 0deg)); }
   .rsleep { margin-top: 1px; opacity: .45; white-space: nowrap; } .rsleep.on { opacity: 1; color: var(--amber-deep); font-weight: 600; }
   .rsound { display: block; width: 100%; max-width: 132px; margin: 1px auto 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rsound:hover { text-decoration: underline; } .rsound:empty { display: none; }
-  .rvol { text-align: center; font-size: 11px; color: #6b6558; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .rvol { text-align: center; font-size: 11px; color: var(--case-dim); margin-top: 3px; font-variant-numeric: tabular-nums; }
   /* the volume keys either side of "Volume 92" under the knob: the knob shows the volume, these change it (a hold repeats) */
   .rvolrow { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 5px; }
   .rvolrow .rvol { margin-top: 0; min-width: 62px; }
@@ -576,7 +675,7 @@
   .pbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
   /* a button with steps: a small counter on its key (always there, faded out with one thing on it) */
   .pbtn i { position: absolute; top: -4px; left: calc(50% + 9px); min-width: 15px; padding: 1px 4px; border-radius: 99px; font: 700 8.5px var(--display);
-            font-style: normal; text-align: center; color: var(--amber-ink); background: linear-gradient(180deg, #f7c86d, var(--amber)); box-shadow: 0 1px 2px #0005;
+            font-style: normal; text-align: center; color: var(--amber-ink); background: linear-gradient(180deg, var(--amber-hi), var(--amber)); box-shadow: 0 1px 2px #0005;
             pointer-events: none; opacity: 0; }
   .pbtn.steps i { opacity: 1; }
   .pbtn button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: radial-gradient(circle at 40% 35%, #fff, #c8ccd2 70%, #9aa0a8);
@@ -585,7 +684,7 @@
   .pbtn.on button { box-shadow: 0 0 0 2px var(--amber), 0 3px 6px #0005; }
   /* Back and Skip: round steel keys like the preset buttons, with drawn icons */
   .transport { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 9px; }
-  .transport .tlabel { font: 700 8.5px var(--display); letter-spacing: .2em; color: #8a8474; }
+  .transport .tlabel { font: 700 8.5px var(--display); letter-spacing: .2em; color: var(--case-mark); }
   .tkey { width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; color: #3d3a33;
           background: radial-gradient(circle at 40% 35%, #fff, #c8ccd2 70%, #9aa0a8); box-shadow: 0 3px 6px #0005, inset 0 -2px 3px #0002; }
   .tkey svg { width: 16px; height: 16px; }
@@ -593,51 +692,51 @@
   .tkey:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 3px #0005, inset 0 -1px 2px #0002; }
   .tkey:disabled { opacity: .4; cursor: default; }
   .banks { display: inline-flex; gap: 3px; padding: 2px; border-radius: 8px; background: #0000000f; box-shadow: inset 0 1px 2px #0002; }
-  .banks button { border: 0; background: none; border-radius: 6px; padding: 2px 9px; font-size: 10.5px; color: #6b6558; white-space: nowrap; }
+  .banks button { border: 0; background: none; border-radius: 6px; padding: 2px 9px; font-size: 10.5px; color: var(--case-dim); white-space: nowrap; }
   .bankrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
-  .bankrow .bnote { flex-basis: 100%; font-size: 10px; line-height: 14px; height: 14px; color: #7b7568; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bankrow .bnote { flex-basis: 100%; font-size: 10px; line-height: 14px; height: 14px; color: var(--case-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bankrow .usenow[aria-disabled="true"] { opacity: 0; pointer-events: none; }
   .banks button[aria-pressed="true"] { background: radial-gradient(circle at 40% 35%, #fff, #d8dbe0); color: #2b2a26; font-weight: 700; box-shadow: 0 1px 2px #0004; }
-  .pbtn span { cursor: pointer; font-size: 10.5px; line-height: 1.15; text-align: center; color: #4d493f; max-width: 64px; height: 2.3em; overflow: hidden; }
+  .pbtn span { cursor: pointer; font-size: 10.5px; line-height: 1.15; text-align: center; color: var(--case-label); max-width: 64px; height: 2.3em; overflow: hidden; }
   .badge { position: absolute; right: 14px; top: 16px; font: 700 8.5px var(--display); letter-spacing: .2em; color: #2f5cb4; }
 
   /* the radio's back: settings as objects in a container */
   .rfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
-  .turn { border: 0; background: #0000000f; color: #6b6558; border-radius: 99px; padding: 2px 9px; font-size: 11px; }
+  .turn { border: 0; background: #0000000f; color: var(--case-dim); border-radius: 99px; padding: 2px 9px; font-size: 11px; }
   .turn:hover { background: #0000001c; color: var(--case-ink); }
   .grille { cursor: pointer; } .grille:hover { opacity: 1; filter: contrast(1.4); }
-  .presets { cursor: default; } .plink { font-size: 10.5px; color: #6b6558; background: none; border: 0; padding: 2px 0; }
+  .presets { cursor: default; } .plink { font-size: 10.5px; color: var(--case-dim); background: none; border: 0; padding: 2px 0; }
   .plink:hover { color: var(--case-ink); text-decoration: underline; }
-  .radio.back { background: #e2dccd; }
+  .radio.back { background: var(--back); }
   .radio.flip { animation: flip .35s ease; }
   @keyframes flip { 0% { transform: perspective(900px) rotateY(0); } 50% { transform: perspective(900px) rotateY(90deg); } 100% { transform: perspective(900px) rotateY(0); } }
-  .bpanel { border-radius: 10px; background: #d8d1c0; box-shadow: inset 0 1px 4px #0002; padding: 10px; position: relative; }
+  .bpanel { border-radius: 10px; background: var(--back-2); box-shadow: inset 0 1px 4px #0002; padding: 10px; position: relative; }
   .bpanel::before, .bpanel::after { content: ""; position: absolute; width: 7px; height: 7px; border-radius: 50%; top: 5px; background: radial-gradient(circle, #8a8474 0 30%, #b9b19f 35%); }
   .bpanel::before { left: 5px; } .bpanel::after { right: 5px; }
-  .btitle { font: 700 9px var(--display); letter-spacing: .2em; color: #6b6558; text-align: center; margin: 0 0 8px; }
+  .btitle { font: 700 9px var(--display); letter-spacing: .2em; color: var(--case-dim); text-align: center; margin: 0 0 8px; }
   .mods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  /* finding a setting (the box on the back; the radio's case is light in both looks) */
+  /* finding a setting (the box on the back) */
   .findq { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 6px 9px; border-radius: 7px; border: 1px solid #b9b19f;
-           background: #fbf8f1; color: #2b2820; font-size: 12.5px; }
-  .findq::placeholder { color: #7b7568; }
-  .findq:focus { outline: 2px solid #2b2820; outline-offset: 1px; }
+           background: var(--find); color: var(--case-ink); font-size: 12.5px; }
+  .findq::placeholder { color: var(--case-faint); }
+  .findq:focus { outline: 2px solid var(--case-ink); outline-offset: 1px; }
   .findlist { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
   .findlist[hidden] { display: none; }
-  .findrow { text-align: left; background: #f2ede2; border: 1px solid #c9c1ae; border-radius: 7px; padding: 5px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
-  .findrow b { font-size: 12px; color: #2b2820; } .findrow small { font-size: 10.5px; color: #6b6558; }
-  .findrow:hover, .findrow:focus { border-color: #2b2820; outline: 2px solid #2b2820; outline-offset: -1px; }
-  .findnote { margin: 4px 2px; font-size: 11.5px; color: #6b6558; }
+  .findrow { text-align: left; background: var(--mod); border: 1px solid var(--mod-line); border-radius: 7px; padding: 5px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+  .findrow b { font-size: 12px; color: var(--case-ink); } .findrow small { font-size: 10.5px; color: var(--case-dim); }
+  .findrow:hover, .findrow:focus { border-color: var(--case-ink); outline: 2px solid var(--case-ink); outline-offset: -1px; }
+  .findnote { margin: 4px 2px; font-size: 11.5px; color: var(--case-dim); }
   .sfound { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 4px; animation: sfound 1.6s ease-in-out 4; }
   .sfound > label::before, .sfound > h3::before { content: "➜ "; font-weight: 700; color: var(--ink); }
   .sbtn.sfound::before { content: "➜ "; }
   @keyframes sfound { 50% { outline-color: transparent; } }
   @media (prefers-reduced-motion: reduce) { .sfound { animation: none; } }
-  .mod { background: #f2ede2; border: 1px solid #c9c1ae; border-radius: 7px; padding: 6px 5px 5px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  .mod { background: var(--mod); border: 1px solid var(--mod-line); border-radius: 7px; padding: 6px 5px 5px; display: flex; flex-direction: column; align-items: center; gap: 3px;
          touch-action: none; cursor: pointer; min-width: 0; box-shadow: 0 1px 0 #fff inset, 0 1px 2px #0002; }
   .mod:hover { border-color: #8a8474; }
   .mod .glyph { width: 30px; height: 30px; }
   .mod b { font-size: 10.5px; color: var(--case-ink); text-align: center; line-height: 1.1; }
-  .mod small { font-size: 9.5px; color: #7b7568; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .mod small { font-size: 9.5px; color: var(--case-faint); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .vents { height: 12px; margin: 8px 20px 0; background: repeating-linear-gradient(90deg, #b9b19f 0 14px, transparent 14px 20px); border-radius: 3px; opacity: .7; }
   .g-panel { border-radius: 9px; background: linear-gradient(160deg, hsl(var(--h) 35% 55%), hsl(var(--h) 35% 38%)); box-shadow: 0 3px 8px var(--shadow);
              display: grid; place-items: center; color: #fff; font: 700 var(--gs, 22px)/1 var(--display); }
@@ -645,7 +744,7 @@
   .g-note { width: 56px; height: 56px; background: linear-gradient(135deg, #fff39a 0 82%, #e6d35f 82%); box-shadow: 0 4px 10px var(--shadow);
             transform: rotate(var(--tilt, -3deg)); padding: 6px 7px; color: #5a4f10; font: 11px/1.2 "Marker Felt", "Comic Sans MS", var(--body); overflow: hidden; }
   .g-cal { width: 52px; height: 58px; border-radius: 6px; background: #fff; box-shadow: 0 4px 10px var(--shadow); overflow: hidden; text-align: center; color: #333; }
-  .g-cal::before { content: attr(data-mon); display: block; background: var(--red); color: #fff; font: 700 10px/16px var(--display); letter-spacing: .12em; }
+  .g-cal::before { content: attr(data-mon); display: block; background: var(--red); color: var(--red-ink); font: 700 10px/16px var(--display); letter-spacing: .12em; }
   .g-cal::after { content: attr(data-day); display: block; font: 700 26px/38px var(--display); }
   .g-dj { border-radius: 50%; background: radial-gradient(circle at 50% 38%, #f1c9a0 0 22%, transparent 23%), radial-gradient(circle at 50% 100%, #2f5cb4 0 42%, transparent 43%), #f2b24a;
           box-shadow: 0 4px 10px var(--shadow); }
@@ -671,7 +770,7 @@
                   font-variant-numeric: tabular-nums; box-shadow: 0 1px 0 #ffffff90 inset, 0 1px 1px var(--shadow); min-width: 0; }
   .mgrid button:hover { border-color: var(--engrave); }
   .mgrid button small { display: block; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mgrid button.heard { background: linear-gradient(180deg, #f7c86d, var(--amber)); border-color: var(--amber-deep); color: var(--amber-ink); font-weight: 700; }
+  .mgrid button.heard { background: linear-gradient(180deg, var(--amber-hi), var(--amber)); border-color: var(--amber-deep); color: var(--amber-ink); font-weight: 700; }
   .mgrid button.heard small { color: var(--amber-ink); }
   .mgrid button .day { display: flex; align-items: flex-end; gap: 1px; height: 7px; margin-top: 1px; }      /* a band's day: a bar a survey, the taller the busier */
   .mgrid button .day i { flex: 1 1 0; min-width: 1px; background: currentColor; opacity: .55; border-radius: 1px 1px 0 0; }
@@ -688,14 +787,14 @@
                 box-shadow: 0 1px 0 #ffffff90 inset, 0 1px 1px var(--shadow); transition: transform .05s; }
   .seg button:hover { border-color: var(--engrave); }
   .seg button:active { transform: translateY(1px); }
-  .seg button[aria-pressed="true"] { background: linear-gradient(180deg, #f7c86d, var(--amber)); border-color: var(--amber-deep); color: var(--amber-ink);
+  .seg button[aria-pressed="true"] { background: linear-gradient(180deg, var(--amber-hi), var(--amber)); border-color: var(--amber-deep); color: var(--amber-ink);
                                      font-weight: 700; box-shadow: inset 0 1px 3px #0000003a; }
   /* a switch: a cream slot and a steel knob, amber when on */
   .sw { width: 44px; height: 24px; border-radius: 99px; border: 1px solid var(--key-line); background: var(--groove); position: relative; padding: 0;
         box-shadow: inset 0 1px 3px var(--shadow); transition: background .15s; }
   .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%;
                background: radial-gradient(circle at 40% 35%, #fff, #c8ccd2 70%, #9aa0a8); box-shadow: 0 1px 3px #0006; transition: left .15s; }
-  .sw[aria-checked="true"] { background: linear-gradient(180deg, #f7c86d, var(--amber)); border-color: var(--amber-deep); }
+  .sw[aria-checked="true"] { background: linear-gradient(180deg, var(--amber-hi), var(--amber)); border-color: var(--amber-deep); }
   .sw[aria-checked="true"]::after { left: 22px; }
   /* a fader: a groove and a steel cap */
   .set input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; cursor: pointer; }
@@ -716,7 +815,7 @@
           box-shadow: 0 1px 0 #ffffff90 inset, 0 1px 1px var(--shadow); }
   .sbtn:hover, .pill:hover, .wtools .t:hover:not(:disabled) { border-color: var(--engrave); color: var(--ink); }
   .sbtn:active, .pill:active, .wtools .t:active { transform: translateY(1px); }
-  .sbtn.primary, .wtools .t.primary { background: linear-gradient(180deg, #f7c86d, var(--amber)); border-color: var(--amber-deep); color: var(--amber-ink); font-weight: 700; }
+  .sbtn.primary, .wtools .t.primary { background: linear-gradient(180deg, var(--amber-hi), var(--amber)); border-color: var(--amber-deep); color: var(--amber-ink); font-weight: 700; }
   .sbtn.danger { color: var(--red); }
   .sbtn:disabled { opacity: .35; cursor: default; }
   /* a button is a container: its icon is the radio's steel key, its window lists what's on it */
@@ -727,7 +826,7 @@
   .row.over { box-shadow: 0 -2px 0 var(--blue); }
   .row b.playing { color: var(--amber-deep); font-weight: 700; }
   .pill { border-radius: 99px; padding: 3px 11px; }
-  .pill[aria-pressed="true"] { background: linear-gradient(180deg, #f7c86d, var(--amber)); border-color: var(--amber-deep); color: var(--amber-ink); font-weight: 700; box-shadow: inset 0 1px 3px #0000003a; }
+  .pill[aria-pressed="true"] { background: linear-gradient(180deg, var(--amber-hi), var(--amber)); border-color: var(--amber-deep); color: var(--amber-ink); font-weight: 700; box-shadow: inset 0 1px 3px #0000003a; }
   .set .line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .shelp { color: var(--dim); font-size: 12px; margin: 0; }
   /* Aircraft: a radar scope (dark glass in either theme), figures beside it, a table under it */
@@ -978,7 +1077,7 @@
   <button class="opill hpill" type="button" id="healthPill" hidden title="Something's wrong: click to see what"></button>
   <button class="opill" type="button" id="outsidePill" hidden title="From The world outside: click to open it"></button>
   <button class="hear" type="button" id="hearHere" title="Hear the radio in this browser instead: its own speaker goes quiet until you press this again">Listen here</button>
-  <select class="themebtn" id="theme" title="Light or dark: or dark at night (the Night from / Day from times) and while the radio uses its Night buttons"><option value="radio">Follow the radio</option><option value="light">Light</option><option value="dark">Dark</option></select>
+  <select class="themebtn" id="theme" title="How this page looks. Follow the radio: light by day, dark at night (the Night from / Day from times) and while the radio uses its Night buttons"><option value="radio">Follow the radio</option><option value="light">Light</option><option value="dark">Dark</option><option value="walnut">Walnut</option><option value="seaside">Seaside</option><option value="newsprint">Newsprint</option><option value="bold">Bold</option><option value="bedside">Bedside</option><option value="phosphor">Phosphor</option></select>
   <button class="wifi" type="button" id="wifiMenu" title="Wi-Fi"><span class="bars"><i class="on" style="height:4px"></i><i class="on" style="height:7px"></i><i class="on" style="height:10px"></i><i class="on" style="height:12px"></i></span><span>Wi-Fi</span></button>
   <span class="onair" id="onair" hidden>On air</span>
   <span class="clock" id="clock"></span>
@@ -6364,8 +6463,8 @@ const UI = {
       const progressOf = p => {
         const mine = p.progress?.copying, theirs = p.their_progress?.copying, c = mine || theirs;
         if (c) {
-          const left = c.bytes - c.bytes_done, took = Math.max(1, c.at - c.started), rate = c.bytes_done / took;
-          const eta = c.step === "waiting" ? "waiting while a radio plays" : rate > 0 && c.bytes_done > 2e6 ? `about ${Math.max(1, Math.round(left / rate / 60))} min left` : "working out the time left";
+          const left = c.bytes - c.bytes_done, took = Math.max(1, c.at - c.started), now = c.bytes_done - (c.bytes_before || 0), rate = now / took;
+          const eta = c.step === "waiting" ? "waiting while a radio plays" : rate > 0 && now > 2e6 ? `about ${Math.max(1, Math.round(left / rate / 60))} min left` : "working out the time left";
           const who = mine ? `${c.label}: copying from ${p.name}` : `${c.label}: ${p.name} is copying from this radio`;
           return { pct: c.bytes ? 100 * c.bytes_done / c.bytes : 0, held: c.step === "waiting",
                    text: `${c.step === "waiting" ? "⏸" : "⇄"} ${who} · ${c.files_done} of ${c.files} files · ${gb(c.bytes_done)} of ${gb(c.bytes)} · ${eta}` };
@@ -6619,11 +6718,11 @@ const UI = {
           srow("Speaking speed", ...range("dj-speed", 0.5, 1.5, 0.05, d.dj_speed, v => v.toFixed(2) + "×", v => set({ dj_speed: v })))),
         grp("The news", srow("News speed", ...range("news-speed", 0.5, 1.5, 0.05, d.news_speed, v => v.toFixed(2) + "×", v => set({ news_speed: v })))),
         grp("Ebooks",
-          srow("Reading voice", seg((d.ebook_voices || d.voices.map(v => ({ id: v, label: VOICE(v) }))).map(v => [v.id, v.label.startsWith("Flite: ") ? v.label.slice(7) : VOICE(v.id)]), d.ebook_voice || "stock", v => set({ ebook_voice: v })),
-            help((d.ebook_voice || "").startsWith("flite-") ? "A small, steady voice: robotic, but the same every time, and light enough for any radio" : "")),
-          (d.ebook_voice || "").startsWith("flite-")
-            ? srow("Reading speed", seg([["slow", "Slow"], ["medium", "Medium"], ["normal", "Normal"], ["fast", "Fast"]], d.ebook_pace || "medium", v => set({ ebook_pace: v })), help("About 150, 175, 200 and 230 words a minute"))
-            : srow("Reading speed", ...range("ebook-speed", 0.5, 1.5, 0.05, d.ebook_speed ?? 0.85, v => v.toFixed(2) + "×", v => set({ ebook_speed: v }))),
+          srow("Reading voice", seg((d.ebook_voices || d.voices.map(v => ({ id: v, label: VOICE(v) }))).map(v => [v.id, v.label.startsWith("Flite: ") ? v.label.slice(7) : VOICE(v.id)]), d.ebook_voice || "stock", v => set({ ebook_voice: v }))),
+          ...((d.ebook_voice || "").startsWith("flite-") ? [help("A small, steady voice: robotic, but the same every time, and light enough for any radio")] : []),
+          ...((d.ebook_voice || "").startsWith("flite-")
+            ? [srow("Reading speed", seg([["slow", "Slow"], ["medium", "Medium"], ["normal", "Normal"], ["fast", "Fast"]], d.ebook_pace || "medium", v => set({ ebook_pace: v }))), help("About 150, 175, 200 and 230 words a minute")]
+            : [srow("Reading speed", ...range("ebook-speed", 0.5, 1.5, 0.05, d.ebook_speed ?? 0.85, v => v.toFixed(2) + "×", v => set({ ebook_speed: v })))]),
           srow("Pauses", ...range("ebook-pause", 0.5, 2.5, 0.1, d.ebook_pause ?? 1.0, v => v.toFixed(1) + "×", v => set({ ebook_pause: v }))),
           help("The radio reads an ebook aloud with no DJ. The Flite voices (Scottish man, American man, American woman) are small and steady, and use little memory; the standard voice sounds more natural but varies from sentence to sentence and needs a lot of memory; the personal voice is slower to make and may gap. A new voice applies the next time a book starts; speed and pauses from the next sentence. Pauses are the gaps between sentences, paragraphs and chapters (longer gives the voice time to work ahead).")),
         (() => { const from = timeIn({ value: hhmm(d.quiet_start_min ?? 1380), id: "quiet-from" }), until = timeIn({ value: hhmm(d.quiet_end_min ?? 360), id: "quiet-until" });
@@ -8880,11 +8979,11 @@ function resizeThing(e, node, win) {
 (function () {
   const root = document.documentElement;
   let saved = null; try { saved = localStorage.getItem("srd.look"); } catch {}
-  $("theme").value = ["light", "dark"].includes(saved) ? saved : "radio";
+  $("theme").value = [...$("theme").options].some(o => o.value === saved) ? saved : "radio";
   $("theme").onchange = () => { try { localStorage.setItem("srd.look", $("theme").value); } catch {} applyTheme(); };
   applyTheme();
 })();
-// light, dark, or following the radio: dark while it uses its Night buttons (the set in use, not the
+// a look of its own, or following the radio: dark while it uses its Night buttons (the set in use, not the
 // one shown), and through the night by the clock (the buttons' Night from / Day from, 21:00-07:00 unless changed)
 function applyTheme() {
   const pick = $("theme").value;

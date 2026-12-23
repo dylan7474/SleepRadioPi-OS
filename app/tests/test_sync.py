@@ -815,6 +815,34 @@ def test_a_copy_shows_its_progress_by_bytes(tmp_path, monkeypatch) -> None:
 
 
 
+def test_a_newer_sync_carries_the_count_on(tmp_path) -> None:
+    """A sync every few minutes replaces the copying job: the count shown goes on, it doesn't start again."""
+    import threading
+    net = Net()
+    one = libraried(tmp_path, net, "one", {})
+    two = libraried(tmp_path, net, "two", {f"music/A/{n}.mp3": n.encode() * 1000 for n in "abcd"})
+    seen, third, go = [], threading.Event(), threading.Event()
+    real = one.get_file
+
+    def slow(addr, kind, path):
+        c = one.copying.get(two.id) or {}
+        seen.append((c.get("files_done"), c.get("files"), c.get("bytes_done"), c.get("bytes"), c.get("bytes_before")))
+        if len(seen) == 3:
+            third.set()
+            go.wait(5)
+        return real(addr, kind, path)
+    one.get_file = slow
+    one.pair("two")
+    one.share_media(two.id, ["music"])
+    assert third.wait(5)
+    one.sync_now(two.id)                                       # (two there, the third on its way: a newer job)
+    go.set()
+    settle(one, two, want=lambda: len(one.media.files["music"]) == 4 and not one._media_worker_on)
+    assert [s[:4] for s in seen] == [(0, 4, 0, 4000), (1, 4, 1000, 4000), (2, 4, 2000, 4000), (3, 4, 3000, 4000)]
+    assert seen[2][4] == 0 and seen[3][4] == 3000              # (the speed is the new job's own)
+    assert "4 copied" in one.media_status[two.id]["said"] and one._media_sofar == {}
+
+
 # --- 1.9.97: choosing what's shared, settings in groups, pausing, warnings ---
 
 def test_every_shared_setting_is_in_a_group() -> None:

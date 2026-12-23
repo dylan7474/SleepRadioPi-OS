@@ -697,8 +697,17 @@ The cards:
   (upload, download, delete) and **Artist lists** an editor (make a list with
   its first artist, add and take off artists, play it, delete it). Open windows ask
   the radio again every 20 s (and when you come back to the tab or close a
-  setting), so changes made elsewhere show up. Your icon layout and light or
-  dark are kept in the browser. **The media manager is built in**: in Music,
+  setting), so changes made elsewhere show up. Your icon layout and the
+  look are kept in the browser. **The look** is the menu at the top right:
+  *Follow the radio* (light by day, dark at night), Light, Dark, **Walnut**
+  (a wooden radio, brass and cream), **Seaside** (1950s mint and coral),
+  **Newsprint** (ink on paper), **Bold** (black, white and yellow: the easiest
+  to read), **Bedside** (nearly black, dim amber, for the night) and
+  **Phosphor** (an old green screen). Only colours, materials and lettering
+  change, never where things are. Each is a full set of the same tokens at the
+  top of `web/desktop.html`; `tests/test_page_ids.py` checks that none is
+  missing and that its words stand out by light and dark. The phone's page
+  has light and dark only. **The media manager is built in**: in Music,
   On demand and Audiobooks windows, *Upload…* / *Upload a folder…* or drop
   files and whole folders from your computer (one at a time, with progress);
   ***Sync a folder…*** brings a folder of the radio's up to date from one
@@ -2245,7 +2254,9 @@ The cards:
   at most `MEDIA_HOLD_S` (2 hours), or until *Sync now*. A radio from
   before this sends everything as it did, and it still syncs. A library
   list's fingerprint is kept with the list (`_digests()`). How it's going is shown
-  under each paired radio (`media_status` in `GET /api/sync`). Turning a kind
+  under each paired radio (`media_status` in `GET /api/sync`); a sync every
+  few minutes starts the copying job afresh, and its count of files carries
+  on from the one before. Turning a kind
   off forgets what was agreed for it: shared again later, it starts as a first
   sync.
 

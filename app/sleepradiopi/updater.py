@@ -10,7 +10,8 @@ does what scripts/update.sh does from the PC:
      that needs the card in a PC, as ever);
   2. stream the image straight into the root slot the Pi isn't running from
      (p2 or p3), then read it back and check its SHA-256;
-  3. bring config.txt up to date if it changed;
+  3. bring config.txt up to date if it changed (kept for the sound board this
+     radio has: config/soundboard.py);
   4. point cmdline.txt at the new slot, note the update as pending, reboot.
 
 After the reboot the station confirms it once music is playing. If it hasn't
@@ -51,6 +52,8 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+
+from sleepradiopi.config import soundboard
 
 log = logging.getLogger(__name__)
 
@@ -304,14 +307,19 @@ def install(req: dict, p: Paths = Paths(), status=None) -> str:
                 data = r.read()
         if hashlib.sha256(data).hexdigest() != cfg["sha256"]:
             raise ValueError("config.txt doesn't match the release's checksum; nothing was changed")
-        p.remount("rw")
-        try:
-            tmp = p.boot / "config.new"
-            tmp.write_bytes(data)
-            os.replace(tmp, p.boot / "config.txt")
-            os.sync()
-        finally:
-            p.remount("ro")
+        have = (p.boot / "config.txt").read_text(errors="replace")
+        board = soundboard.board_of(have)
+        if board != soundboard.STANDARD:
+            data = soundboard.for_board(data.decode(), board).encode()
+        if data != have.encode():
+            p.remount("rw")
+            try:
+                tmp = p.boot / "config.new"
+                tmp.write_bytes(data)
+                os.replace(tmp, p.boot / "config.txt")
+                os.sync()
+            finally:
+                p.remount("ro")
     _write_json(p.state / "pending.json", {"from": cur, "to": new, "version": req["version"],
                                            "previous": req.get("current", "unknown"), "at": time.time()})
     _set_root(p, cur, new)

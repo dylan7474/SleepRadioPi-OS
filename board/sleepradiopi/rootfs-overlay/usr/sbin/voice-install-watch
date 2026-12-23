@@ -9,6 +9,9 @@
 REQ=/run/sleepradiopi/voice-install
 RES=$REQ.result
 INBOX=/data/radio/voice-inbox
+BUSY=/run/voice-install.busy      # media-rw-watch leaves /media alone while this is here (it used to close it mid-install)
+
+rm -f $BUSY
 
 while sleep 1; do
 	[ -e $REQ ] || continue
@@ -16,6 +19,7 @@ while sleep 1; do
 	archive=$(sed -n 2p $REQ)
 	rm -f $REQ
 	logger -t voice-install "installing voice '$name' from $archive"
+	touch $BUSY
 	was_ro=
 	if awk '$2 == "/media" { print $4 }' /proc/mounts | grep -q '^ro'; then
 		was_ro=1
@@ -26,6 +30,7 @@ while sleep 1; do
 		--voices /media/voices --inbox $INBOX > $RES.tmp 2>/dev/null
 	sync
 	[ -n "$was_ro" ] && mount -o remount,ro /media
+	rm -f $BUSY
 	chown radio:radio $RES.tmp 2>/dev/null
 	mv $RES.tmp $RES
 	logger -t voice-install "$(cat $RES)"

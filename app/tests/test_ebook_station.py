@@ -42,15 +42,15 @@ class Voice:
 
 
 class Out:
-    def __init__(self):
-        self.blocks = 0
+    def __init__(self, block_s=0.0005):
+        self.blocks, self.block_s = 0, block_s
 
     def start(self): ...
     def stop(self): ...
 
     def write(self, block):
         self.blocks += 1
-        time.sleep(0.0005)
+        time.sleep(self.block_s)
 
 
 def fake_speech(samples, rate, volume):
@@ -104,6 +104,7 @@ def test_it_can_be_listed_sought_and_paused_where_it_is(st):
     while st.book_now is None and time.monotonic() < end:
         time.sleep(0.01)
     target = book.ebook.units[10].start_ms + 3
+    st.output.block_s = 0.01                                # (a quick PC read the whole book before the pause below)
     got = st.book_seek(to_ms=target)
     assert got["pos_ms"] == target and got["chapters"] == 2
     moved = st.seek(delta_ms=-1000)                         # (what /api/seek calls: an ebook has no file, so path is None)
@@ -114,6 +115,7 @@ def test_it_can_be_listed_sought_and_paused_where_it_is(st):
     time.sleep(0.5)
     saved = st.book_positions.get(KEY)
     starts = [u.start_ms for u in book.ebook.units]
+    assert saved < book.total_ms                            # (paused part way, not finished)
     assert saved in starts and saved >= book.ebook.units[10].start_ms         # the start of a sentence, not mid-word
     st._stop.set()
     t.join(5)

@@ -953,6 +953,28 @@ music and settings stay put.
   settings, the web page's API, how it's put together) and tests.
   `package/sleepradiopi` installs it into the image from there.
 
+## Another sound board: HiFiBerry Digi2 Pro
+
+The image is made for the MiniAmp. It also works with a **HiFiBerry Digi2 Pro**,
+which has no amplifier: optical and coax S/PDIF, for a hi-fi amp, active
+speakers or a DAC with a digital input. Tried on a Zero 2 W
+with the coax output; the optical one not yet. (If the Wi-Fi is weak with the board on
+top of the Pi, turn the radio over: the aerial is under it.)
+
+`scripts/board-image.sh digi2pro` makes its card image from the one `make`
+built, in `output/images-digi2pro/`. Only `config.txt` differs, so everything
+else on this page applies (a Zero 2 W or a Pi 3). Flash it with
+`sudo IMAGES=output/images-digi2pro scripts/flash.sh /dev/sdX --full`.
+
+- **Preset buttons 1 and 2 are on GPIO16 (pin 36) and GPIO26 (pin 37)**: the
+  board uses GPIO5 and 6 for its clocks. The knob, the other buttons and the
+  RTC are where they always are.
+- Leave `amp_mute_gpio` at 0: there's no amp to mute. If your amp or DAC cuts
+  off the first moment of sound after a pause, set `amp_keep_awake` to true:
+  the radio then plays silence while paused, so the digital signal never stops.
+- Updates keep the board: the radio's own `config.txt` says which it has, and a
+  release's is changed to match (`app/sleepradiopi/config/soundboard.py`).
+
 ## Building
 
 Needs about 15 GB of disk space. The first build takes an hour or more; later

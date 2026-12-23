@@ -3,6 +3,8 @@
 #
 #   sudo scripts/flash.sh /dev/mmcblk0           # update boot + root only
 #   sudo scripts/flash.sh /dev/mmcblk0 --full    # whole card: wipes data + media
+#   sudo IMAGES=output/images-digi2pro scripts/flash.sh ...   # another sound board
+#                                                (scripts/board-image.sh)
 #
 # On a card that's already a SleepRadioPi-OS card (has the 'data' partition),
 # only p1 (boot) and p2 (rootA) are rewritten, so settings on /data and the
@@ -11,9 +13,9 @@
 # Every write is read back and compared.
 set -euo pipefail
 
-IMAGES="$(cd "$(dirname "$0")/.." && pwd)/output/images"
+IMAGES="${IMAGES:-$(cd "$(dirname "$0")/.." && pwd)/output/images}"
 DEV=${1:-}; FULL=${2:-}
-[ -n "$DEV" ] || { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+[ -n "$DEV" ] || { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 [ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
 part() { case "$DEV" in *[0-9]) echo "${DEV}p$1" ;; *) echo "${DEV}$1" ;; esac; }
 

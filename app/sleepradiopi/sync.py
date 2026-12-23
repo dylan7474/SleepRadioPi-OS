@@ -658,6 +658,7 @@ class Sync:
         self.busy = lambda: False                # busy() -> True: the radio is playing (the media copying waits)
         self.media_status: dict[str, dict] = {}  # peer id -> {"at", "said", "done"?}: how its media copying is going
         self._media_jobs: dict[tuple, tuple] = {}    # (peer id, collection) -> (address, what it was, what it's to be)
+        self._media_sofar: dict[tuple, tuple] = {}   # (peer id, collection) -> (files, bytes) copied before a newer sync took over
         self._media_lock = threading.Lock()
         self._media_worker_on = False
         self.counts: dict[str, dict] = {}        # peer id -> {"at", "here": {name: measure}, "there": {...}, "free_there"}
@@ -921,6 +922,8 @@ class Sync:
         with self._media_lock:
             for key in [k for k in self._media_jobs if k[0] == peer_id]:
                 del self._media_jobs[key]
+            for key in [k for k in self._media_sofar if k[0] == peer_id]:
+                del self._media_sofar[key]
         log.info("sync: unpaired from %s", peer_id)
 
     # --- what this radio does ---
@@ -1028,6 +1031,8 @@ class Sync:
             with self._media_lock:                   # (no longer shared, or paused: its copying stops)
                 for key in [k for k in self._media_jobs if k[0] == peer_id and (k[1] in dropped or paused)]:
                     del self._media_jobs[key]
+                for key in [k for k in self._media_sofar if k[0] == peer_id and k[1] in dropped]:
+                    del self._media_sofar[key]
         if not any(k in MEDIA_KINDS for k in keys):
             self.media_status.pop(peer_id, None)
         log.info("sync: shared with %s: %s%s", peer_id, ", ".join(keys) or "nothing", " (paused)" if paused else "")
@@ -1065,9 +1070,11 @@ class Sync:
     def _media_job(self, peer_id: str, name: str, address: str, mine: dict, want: dict) -> bool:
         """Bring one library to what the sync agreed: delete what went (only files that were here when it was
         worked out: one added since is left alone), check there's room, then fetch what's missing or different,
-        one file at a time, waiting while the radio plays. All there: kept as agreed (the base). True if so."""
+        one file at a time, waiting while the radio plays. All there: kept as agreed (the base). True if so.
+        A sync every few minutes replaces the job with a newer one: that one's count carries on from this one's."""
         kind, words = name.split(":", 1)[1], WORDS[name]
         key = (peer_id, name)
+        files_before, bytes_before = self._media_sofar.pop(key, (0, 0))
         superseded = lambda: self._media_jobs.get(key, (None, None, None))[2] is not want or bool(self.paused(peer_id))
         goal, before = _media_paths(want), _media_paths(mine)
         try:
@@ -1093,8 +1100,11 @@ class Sync:
                     ok = False
                     log.warning("sync: %s/%s not deleted (%s)", kind, p, e)
             left = sum(goal[p] for p in fetch)
-            prog = {"step": "copying", "name": name, "label": LABELS.get(name, words), "files": len(fetch),
-                    "files_done": 0, "bytes": left, "bytes_done": 0, "started": time.time(), "at": time.time()}
+            prog = {"step": "copying", "name": name, "label": LABELS.get(name, words), "files": files_before + len(fetch),
+                    "files_done": files_before, "bytes": bytes_before + left, "bytes_done": bytes_before,
+                    "bytes_before": bytes_before,    # (copied before "started": not part of this job's speed)
+                    "started": time.time(), "at": time.time()}
+            arrived = copied = 0                     # (the files that have arrived, and their bytes)
             if fetch:
                 self.copying[peer_id] = prog
             for i, p in enumerate(fetch):
@@ -1103,10 +1113,11 @@ class Sync:
                                               "waiting while the radio plays")
                     prog.update(step="waiting", at=time.time())
                     self._stop.wait(MEDIA_WAIT_S)
-                prog.update(step="copying", files_done=i, at=time.time())
+                prog.update(step="copying", files_done=files_before + i, at=time.time())
                 if self._stop.is_set() or superseded():
+                    self._media_sofar[key] = (files_before + arrived, bytes_before + copied)
                     return False
-                self._media_said(peer_id, f"{words}: copying {i + 1} of {len(fetch)} ({left / 1e9:.2f} GB to go)")
+                self._media_said(peer_id, f"{words}: copying {files_before + i + 1} of {files_before + len(fetch)} ({left / 1e9:.2f} GB to go)")
                 size = goal[p]
                 try:
                     with self.get_file(address, kind, p) as r:
@@ -1122,6 +1133,7 @@ class Sync:
                             prog["at"] = time.time()
                             return data
                         self.media.receive(kind, "", p, length, read, replace=True)
+                    arrived, copied = arrived + 1, copied + size
                 except (OSError, ValueError, media_mod.MediaError) as e:
                     ok = False
                     log.warning("sync: %s/%s not fetched (%s)", kind, p, e)
@@ -1145,11 +1157,12 @@ class Sync:
             if c:
                 c["here"][name] = _measure(name, want)
             self._live = (0.0, None, {})
-        self._media_said(peer_id, f"{words}: the same on both" + (f" ({len(fetch)} copied, {len(gone)} deleted)"
-                                                                     if fetch or gone else ""), done=True)
-        if fetch or gone:
-            self._remember(peer_id, True, f"{words}: {len(fetch)} copied here, {len(gone)} deleted here")
-        log.info("sync: %s: %d copied, %d deleted", words, len(fetch), len(gone))
+        total = files_before + len(fetch)
+        self._media_said(peer_id, f"{words}: the same on both" + (f" ({total} copied, {len(gone)} deleted)"
+                                                                     if total or gone else ""), done=True)
+        if total or gone:
+            self._remember(peer_id, True, f"{words}: {total} copied here, {len(gone)} deleted here")
+        log.info("sync: %s: %d copied, %d deleted", words, total, len(gone))
         return True
 
     def _delete_by_sync(self, kind: str, path: str, prune: bool = False) -> None:

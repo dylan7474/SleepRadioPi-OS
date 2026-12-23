@@ -77,3 +77,49 @@ def test_the_settings_search_is_on_the_back_and_points_in_the_windows() -> None:
     keys = set(re.findall(r'\["(\w+)", "[^"]+", "[^"]+", \d+, (?:"\w+"|null)\]', page.split("const PANELS = [", 1)[1].split("];", 1)[0]))
     skip = re.search(r'const FIND_SKIP = new Set\(\[([^\]]*)\]\)', page).group(1)
     assert set(re.findall(r'"(\w+)"', skip)) <= keys
+
+
+def _looks() -> dict:
+    """{look: {token: value}} from the desktop page's styles; "" is light (every token's default)."""
+    css = PAGE.read_text().split("* { box-sizing", 1)[0]
+    out = {}
+    for sel, body in re.findall(r'^  (:root(?:\[data-theme="\w+"\])?) \{(.*?)^  \}', css, re.S | re.M):
+        name = re.search(r'"(\w+)"', sel)
+        body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+        out[name[1] if name else ""] = dict(re.findall(r"(--[\w-]+): ([^;]+);", body))
+    return out
+
+
+def test_every_look_in_the_menu_is_whole_and_readable() -> None:
+    """Each look sets every colour (one missed would show light's, or dark's, in the middle of it), and its words
+    stand out from what they're on: by light and dark, for someone who doesn't see the colours apart."""
+    looks, page = _looks(), PAGE.read_text()
+    menu = re.search(r'<select class="themebtn" id="theme".*?</select>', page)[0]
+    names = set(re.findall(r'value="(\w+)"', menu)) - {"radio", "light"}
+    assert names == set(looks) - {""} and {"walnut", "bedside", "bold", "seaside", "newsprint", "phosphor"} <= names
+
+    def lum(v: str) -> float:
+        h = v.lstrip("#")
+        h = "".join(c * 2 for c in h) if len(h) == 3 else h[:6]
+        c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        r, g, b = (x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in c)
+        return .2126 * r + .7152 * g + .0722 * b
+
+    fonts = {"--display", "--body", "--mono"}
+    pairs = [("--ink", "--win"), ("--ink", "--plate"), ("--dim", "--win"), ("--amber-ink", "--amber"), ("--key-ink", "--field"),
+             ("--case-ink", "--case"), ("--case-dim", "--case"), ("--case-label", "--case"), ("--case-ink", "--mod"),
+             ("--case-faint", "--mod"), ("--case-ink", "--find"), ("--toast-ink", "--toast"), ("--desk-ink", "--desk"), ("--red-ink", "--red")]
+    poor = []
+    for name in sorted(names - {"dark"}):
+        have = looks[name]
+        assert not set(looks[""]) - set(have) - fonts, name
+        full = {**looks[""], **have}
+
+        def value(k: str) -> str:
+            v = full[k]
+            return value(v[4:-1]) if v.startswith("var(") else v
+        for a, b in pairs:
+            hi, lo = sorted((lum(value(a)), lum(value(b))), reverse=True)
+            if (hi + .05) / (lo + .05) < 4.4:
+                poor.append(f"{name}: {a} on {b} is {(hi + .05) / (lo + .05):.1f}")
+    assert poor == []

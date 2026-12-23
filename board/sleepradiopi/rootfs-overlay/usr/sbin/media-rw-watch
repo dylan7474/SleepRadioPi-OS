@@ -10,6 +10,7 @@
 
 LEASE=/run/sleepradiopi/media-rw
 HOLD=120
+BUSY=/run/voice-install.busy      # a voice is being installed (voice-install-watch): it closes /media itself
 
 mode() { awk '$2 == "/media" { split($4, o, ","); print o[1] }' /proc/mounts; }
 
@@ -25,7 +26,7 @@ while sleep 2; do
 			mkdir -p $d
 			[ "$(ls -ld $d | awk '{print $3}')" = radio ] || chown -R radio:radio $d
 		done
-	elif [ "$(mode)" = rw ]; then
+	elif [ ! -e $BUSY ] && [ "$(mode)" = rw ]; then
 		sync
 		mount -o remount,ro /media && logger -t media-rw "/media is read-only again"
 	fi
