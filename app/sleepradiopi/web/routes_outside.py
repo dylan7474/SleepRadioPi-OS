@@ -73,12 +73,13 @@ def build(ctx):
             from sleepradiopi.audio import ft8 as ft8_mod
             from sleepradiopi.playback import conditions as conditions_mod, survey as survey_mod
             out = conditions_mod.summary(conditions_mod.freshest(survey_mod.job)[1], ft8_mod.reader.heard()["heard"], time.time())
-            from sleepradiopi.playback import aircraft as air_mod, lightning as lightning_mod, qrzlog as qrz_mod, quakes as quakes_mod, radio433 as r433_mod, sondes as sondes_mod, spots as spots_mod, ukwarnings as warn_mod
+            from sleepradiopi.playback import aircraft as air_mod, devfeeds as dev_mod, lightning as lightning_mod, qrzlog as qrz_mod, quakes as quakes_mod, radio433 as r433_mod, sondes as sondes_mod, spots as spots_mod, ukwarnings as warn_mod
             self._send(json.dumps(conditions_mod.with_placeholders(conditions_mod.outside(out, conditions_mod.sun.status(False, True), conditions_mod.forecast.status(False, True), conditions_mod.aurora.status(False, True),
                                                          conditions_mod.daytime(time.time(), ft8_mod.HOME), quakes_mod.quakes.status(False, True),
                                                          warn_mod.warnings.status(False, True), spots_mod.spots.status(False, True), qrz_mod.logbook.status(False, True),
                                                          lightning_mod.watch.status(), air_mod.aircraft.status(False),
-                                                         r433_mod.radio433.status(False), sondes_mod.sondes.status(False)))).encode(), "application/json")
+                                                         r433_mod.radio433.status(False), sondes_mod.sondes.status(False),
+                                                         dev_mod.devfeeds.status(False)))).encode(), "application/json")
             return True
         if path == "/api/health":
             # The menu-bar light (health.py): is something wrong? Quiet things that go wrong on a small radio, in a sentence each.
@@ -155,6 +156,12 @@ def build(ctx):
         if path == "/api/radio433":
             # The 433 MHz window (playback/radio433.py): the background service's address, whether it answers, what the scan is doing, the devices heard.
             self._send(json.dumps(r433_state()).encode(), "application/json")
+            return True
+        if path == "/api/dev":
+            # The DEV window (playback/devfeeds.py): what the receiver is trying out, as it comes.
+            from sleepradiopi.playback import devfeeds as dev_mod
+            had = dev_mod.devfeeds.status(False)
+            self._send(json.dumps({"up": bool(had), "address": dev_mod.where(dev_mod.radio433.ADDRESS), "feeds": (had or {}).get("feeds") or []}).encode(), "application/json")
             return True
         if path == "/api/mapdata":
             # The Aircraft scope's built-in map (data/map.json, made by tools/build_mapdata.py from public-domain data): read from the
@@ -337,9 +344,12 @@ def build(ctx):
             r_mod.radio433.forget()
             from sleepradiopi.playback import sondes as s_mod
             s_mod.sondes.forget()
+            from sleepradiopi.playback import devfeeds as dev_mod
+            dev_mod.devfeeds.forget()
             if r_mod.ADDRESS:
                 r_mod.radio433.fetch()
                 s_mod.sondes.refresh()                          # (in a thread of its own: a dead address must not make this wait twice)
+                dev_mod.devfeeds.refresh()
             self._send(json.dumps(r433_state()).encode(), "application/json")
             return True
         if path == "/api/sondes/delete":

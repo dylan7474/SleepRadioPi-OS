@@ -792,6 +792,22 @@
   .r4-mine span { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
   .r4-mine svg { grid-column: 1 / -1; width: 100%; height: 44px; color: var(--ink); }
   .r4-mine em { grid-column: 1 / -1; font: normal 10.5px var(--mono); color: var(--faint); }
+  /* DEV: whatever the receiver is trying out, raw: a table that scrolls both ways, and a log */
+  .dev-tab { overflow: auto; max-height: 300px; border: 1px solid var(--plate-line); border-radius: 9px; margin: 0 0 10px; background: var(--win-2); }
+  .dev-tab table { border-collapse: collapse; font: 11.5px/1.4 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space: nowrap; }
+  .dev-tab th { position: sticky; top: 0; background: var(--win-2); text-align: left; padding: 5px 12px 5px 8px; color: var(--dim); font-weight: 600; border-bottom: 1px solid var(--plate-line); }
+  .dev-tab td { padding: 2px 12px 2px 8px; }
+  .dev-tab td.n { text-align: right; }
+  .dev-time { display: block; width: 100%; height: auto; margin: 6px 0 2px; color: var(--ink); }
+  .dev-time text { font: 11px var(--mono); fill: var(--dim); }
+  .dev-time text.nm { font: 600 12px var(--body, sans-serif); fill: var(--ink); }
+  .dev-time .bed { fill: var(--win-2); stroke: var(--plate-line); stroke-width: .6; }
+  .dev-time .on .bed { stroke: var(--ink); stroke-width: 1.4; }
+  .dev-time .sp { fill: transparent; stroke: currentColor; stroke-width: 1; cursor: pointer; }
+  .dev-time .sp.got { fill: currentColor; }
+  .dev-time .sp:hover, .dev-time .sp.sel { stroke-width: 3; }
+  .dev-time .hr { stroke: var(--plate-line); stroke-width: .6; }
+  .dev-says { min-height: 1.4em; margin: 0 0 10px; font: 12px var(--mono); color: var(--ink); }
   .sd-mark { stroke: #0a1013; stroke-width: 1; }
   .sd-track { fill: none; stroke: #ffe08a; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .sd-fall { stroke-dasharray: 6 4; }
@@ -1141,7 +1157,7 @@ const PANEL = {};
 for (const [key, title, sym, h, page] of PANELS) PANEL[key] = mk({ id: "set:" + key, kind: "panel", key, title, sym, h, page });
 for (const [key, title, sym, h] of [["messages", "Messages", "✎", 55], ["birthdays", "Birthdays", "✿", 340], ["stations", "Stations", "R", 8], ["radios", "Other radios", "⇄", 165], ["hooks", "DJ lines", "❝", 30],
                                     ["tests", "Test sounds", "▶", 150], ["spectrum", "Frequency display", "▥", 30], ["stream", "Listen in a browser", "◠", 200], ["lists", "Themes", "A", 195],
-                                    ["findstation", "Find a station", "R", 8], ["findreceiver", "Find a receiver", "⌁", 200], ["modes", "Where to listen", "⌖", 215], ["conditions", "Band conditions", "☼", 45], ["quakes", "Earthquakes", "≋", 20], ["sun", "The sun", "☀", 45], ["aurora", "Aurora", "◠", 130], ["vhf", "VHF openings", "⌃", 200], ["warnings", "Warnings", "⚠", 35], ["signal", "My signal", "⌇", 210], ["qrz", "QRZ logbook", "Q", 225], ["lightning", "Lightning", "ϟ", 50], ["notify", "Notifications", "♪", 20], ["aircraft", "Aircraft", "✈", 215], ["r433", "433 MHz", "∿", 280], ["sondes", "Radiosondes", "⇡", 300], ["sondelive", "Sonde console", "◉", 300], ["findroom", "Find a room", "☊", 265], ["findpodcast", "Follow a podcast", "P", 275], ["findbook", "Find a LibriVox book", "B", 150], ["findebook", "Find an ebook", "E", 160], ["newlist", "New theme", "A", 195]])
+                                    ["findstation", "Find a station", "R", 8], ["findreceiver", "Find a receiver", "⌁", 200], ["modes", "Where to listen", "⌖", 215], ["conditions", "Band conditions", "☼", 45], ["quakes", "Earthquakes", "≋", 20], ["sun", "The sun", "☀", 45], ["aurora", "Aurora", "◠", 130], ["vhf", "VHF openings", "⌃", 200], ["warnings", "Warnings", "⚠", 35], ["signal", "My signal", "⌇", 210], ["qrz", "QRZ logbook", "Q", 225], ["lightning", "Lightning", "ϟ", 50], ["notify", "Notifications", "♪", 20], ["aircraft", "Aircraft", "✈", 215], ["r433", "433 MHz", "∿", 280], ["sondes", "Radiosondes", "⇡", 300], ["sondelive", "Sonde console", "◉", 300], ["dev", "DEV", "⚗", 40], ["findroom", "Find a room", "☊", 265], ["findpodcast", "Follow a podcast", "P", 275], ["findbook", "Find a LibriVox book", "B", 150], ["findebook", "Find an ebook", "E", 160], ["newlist", "New theme", "A", 195]])
   PANEL[key] = mk({ id: "set:" + key, kind: "panel", key, title, sym, h, page: key });
 const DJ = mk({ id: "dj", kind: "dj", title: "The DJ" });
 const NOTES = mk({ id: "notes", kind: "folder", box: "messages", title: "Messages", kids: [], sym: "✎" });   // a folder of sticky notes
@@ -2670,9 +2686,9 @@ async function open(id) {
   if (had) { had.z = ++zTop; drawDesk(); if (o.loaded) refreshOpen(); return; }
   const d = $("desk"), n = W.length;
   const rig = o.kind === "rx", big = o.kind === "programme" || o.kind === "schedule", page = (o.kind === "panel" && (o.page || UI[o.key])) || ["note", "person", "voice", "list"].includes(o.kind), wide = ["album", "playlist", "podcast", "button"].includes(o.kind);
-  const w = Math.min(d.clientWidth - 40, rig ? 800 : big ? 780 : page ? 560 : wide ? 480 : 560), h = Math.min(d.clientHeight - 40, rig ? 620 : big ? 460 : page ? 620 : 420);
+  const w = Math.min(d.clientWidth - 40, id === PANEL.dev.id ? 1040 : rig ? 800 : big ? 780 : page ? 560 : wide ? 480 : 560), h = Math.min(d.clientHeight - 40, rig ? 620 : big ? 460 : page ? 620 : 420);
   const win = { id, x: Math.max(8, Math.min(250 + n * 28, d.clientWidth - w - 10)), y: Math.max(8, Math.min(24 + n * 26, d.clientHeight - h - 10)), w, h, z: ++zTop, blk: 0, loading: false };
-  const mine = geom[id] || (rig ? null : geom["kind:" + o.kind]);   // the size (and place) you gave it, or its kind, last time
+  const mine = geom[id] || (rig || id === PANEL.dev.id ? null : geom["kind:" + o.kind]);   // the size (and place) you gave it, or its kind, last time
   if (mine) {
     win.w = Math.min(mine.w, d.clientWidth - 16); win.h = Math.min(mine.h, d.clientHeight - 16); win.fitted = true;
     if (mine.x != null) { win.x = Math.max(0, Math.min(mine.x, d.clientWidth - 80)); win.y = Math.max(0, Math.min(mine.y, d.clientHeight - 40)); }
@@ -2706,7 +2722,7 @@ async function refreshOpen() {
 }
 // Windows that show something live (the Aircraft window: the radio asks the receiver about every 30 s): their data is asked for again while
 // they're open, and the window redrawn when it changed (not while a box in a window is being typed in, nor while a window is dragged).
-const LIVE_PANELS = ["aircraft"];
+const LIVE_PANELS = ["aircraft", "dev"];
 async function refreshLive() {
   for (const key of LIVE_PANELS) {
     const win = W.find(w => w.id === PANEL[key]?.id);
@@ -7452,6 +7468,57 @@ const UI = {
       ];
     },
   },
+  // DEV (a tile in The world outside, only while the receiver has something to show): its experiments, raw, whatever they are.
+  // A feed is a table, a log, or both (playback/devfeeds.py). Text from outside: textContent only.
+  dev: {
+    load: () => api("/api/dev"),
+    build: a => {
+      const S = UI.dev, f = a.feeds.find(x => x.key === S.sel) || a.feeds[0];
+      if (!f) return [grp("DEV", help(a.address ? "Nothing to show: the receiver's experiments aren't answering (" + a.address + "). The tile is in The world outside only while they do."
+        : "Set the receiver's address in the 433 MHz window: its experiments are on the same computer."))];
+      const keep = (n, k) => {                          // (where it was scrolled to, kept through a redraw)
+        const key = f.key + k; n.onscroll = () => { S.at[key] = [n.scrollLeft, n.scrollTop]; };
+        requestAnimationFrame(() => { const p = S.at[key]; if (p) { n.scrollLeft = p[0]; n.scrollTop = p[1]; } });
+        return n;
+      };
+      const picks = seg(a.feeds.map(x => [x.key, x.title]), f.key, v => { S.sel = v; drawDesk(); });
+      picks.setAttribute("aria-label", "Which experiment"); picks.style.flexWrap = "wrap";
+      const table = f.columns.length ? keep(el("div", { className: "dev-tab", tabIndex: 0, role: "region", "aria-label": f.title + ": the table" }, el("table", {},
+        el("tr", {}, ...f.columns.map(c => el("th", { textContent: c }))),
+        ...f.rows.map(r => el("tr", {}, ...r.map(v => el("td", { className: typeof v === "number" ? "n" : "", textContent: v == null ? "" : String(v) })))))), "t") : null;
+      return [line(picks), f.about ? help(f.about) : null, ...(f.lanes ? S.timeline(f) : []), table,
+        f.lines.length ? keep(el("div", { className: "logpre", tabIndex: 0, "aria-label": f.title + ": the log, newest first" }, ...f.lines.map(t => el("div", { className: "ll", textContent: t }))), "l") : null,
+        !f.rows.length && !f.lines.length ? help("Nothing yet.") : null].filter(Boolean);
+    },
+    sel: null, at: {}, hours: 24, span: null,
+    // What ran when: a lane for each mode, a bar for each turn it had (solid: something came of it; an outline: nothing), the lane on now ringed and marked
+    timeline: f => {
+      const S = UI.dev, NS = "http://www.w3.org/2000/svg", sv = (t, at = {}, ...k) => { const n = document.createElementNS(NS, t); for (const q in at) n.setAttribute(q, at[q]); n.append(...k); return n; };
+      const W = 900, X = 196, LH = 38, H = f.lanes.length * LH + 22, t1 = f.to, t0 = Math.max(f.from, t1 - S.hours * 3600), x = t => X + (t - t0) / (t1 - t0) * (W - X - 6);
+      const hm = t => new Date(t * 1000).toISOString().slice(11, 16), len = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
+      const words = (l, s) => `${hm(s[0])} to ${s[1] >= t1 - 1 && l.on ? "now" : hm(s[1])} UTC (${len(s[1] - s[0])}) · ${l.name}${s[2] ? ": " + s[2] : ""}`;
+      const says = el("p", { className: "dev-says", role: "status", textContent: S.span?.t || "Point at a bar, or click it, for what it was." });
+      const g = sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "dev-time", role: "img", "aria-label": `What the receiver did in the last ${S.hours} hours; the log below says it in words` });
+      const step = S.hours > 12 ? 3 : S.hours > 3 ? 1 : .25;
+      for (let t = Math.ceil(t0 / 3600 / step) * 3600 * step; t < t1; t += 3600 * step) g.append(sv("line", { class: "hr", x1: x(t), x2: x(t), y1: 0, y2: H - 18 }), ...(x(t) < W - 20 ? [sv("text", { x: x(t), y: H - 4, "text-anchor": "middle" }, hm(t))] : []));
+      f.lanes.forEach((l, i) => {
+        const y = i * LH, row = sv("g", l.on ? { class: "on" } : {});
+        row.append(sv("text", { class: "nm", x: 0, y: y + 15 }, (l.on ? "● " : "") + l.name), sv("text", { x: 0, y: y + 29 }, l.note.length > 28 ? l.note.slice(0, 27) + "…" : l.note), sv("rect", { class: "bed", x: X, y: y + 6, width: W - X - 6, height: LH - 14, rx: 4 }));
+        for (const s of l.spans) {
+          if (s[1] < t0) continue;
+          const a = x(Math.max(s[0], t0)), id = l.name + s[0], b = sv("rect", { class: "sp" + (s[3] ? " got" : "") + (S.span?.id === id ? " sel" : ""), x: a, y: y + 9, width: Math.max(2, x(s[1]) - a), height: LH - 20, rx: 1.5 });
+          b.onpointerenter = () => { says.textContent = words(l, s); };
+          b.onpointerleave = () => { says.textContent = S.span?.t || "Point at a bar, or click it, for what it was."; };
+          b.onclick = () => { S.span = S.span?.id === id ? null : { id, t: words(l, s) }; for (const q of g.querySelectorAll(".sel")) q.classList.remove("sel"); if (S.span) b.classList.add("sel"); };
+          row.append(b);
+        }
+        g.append(row);
+      });
+      const zoom = seg([[24, "24 hours"], [6, "6 hours"], [2, "2 hours"]], S.hours, v => { S.hours = v; drawDesk(); });
+      zoom.setAttribute("aria-label", "How far back");
+      return [line(zoom), g, says];
+    },
+  },
   // Radiosondes (a tile in The world outside, only while the receiver's background service answers): the weather balloons its decoder hears. The flights are
   // kept in the radio's memory (the service only knows a flight while it hears it). Distances are km from the aerial; the map is the Aircraft scope's.
   sondes: {
@@ -9087,7 +9154,7 @@ function outsideSaw() {
   try { localStorage.setItem("srd.outsideSeen", JSON.stringify(outsideSeen)); } catch {}
   setTimeout(drawDesk); outsidePill();
 }
-const outsidePanel = key => PANEL[{ quakes: "quakes", warnings: "warnings", signal: "signal", qrz: "qrz", lightning: "lightning", aircraft: "aircraft", r433: "r433", sondes: "sondes", sun: "sun", aurora: "aurora", vhf: "vhf" }[key] || "conditions"].id;
+const outsidePanel = key => PANEL[{ quakes: "quakes", warnings: "warnings", signal: "signal", qrz: "qrz", lightning: "lightning", aircraft: "aircraft", r433: "r433", sondes: "sondes", dev: "dev", sun: "sun", aurora: "aurora", vhf: "vhf" }[key] || "conditions"].id;
 let pillAt = 0, pillOne = null, pillSays = false;
 function outsidePill(step) {                          // one alert at a time: first where it is (the tile's name), then what it says, four seconds each
   const p = $("outsidePill"), a = OUTSIDE_NOW.alerts;
