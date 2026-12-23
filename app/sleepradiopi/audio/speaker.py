@@ -501,7 +501,8 @@ class SpeakerControl:
 
     The volume is remembered in state_file (saved a few seconds after the
     last change, so turning the knob doesn't write to the card every click).
-    Pause isn't remembered: the radio always plays at power-on. Mono/stereo
+    So is whether it's playing or paused: after a power cut it comes back as it
+    was, and quiet at night (restart.py). Mono/stereo
     and the EQ are settings, so they're saved in config_file (speaker_mono,
     speaker_eq).
     """
@@ -534,6 +535,7 @@ class SpeakerControl:
         self.slept = False               # the last pause was the sleep timer's
         self._lock = threading.Lock()
         self._save_timer: threading.Timer | None = None
+        self._leaving = False            # going off or restarting because someone asked: what's saved is final
         self._sleep_timer: threading.Timer | None = None
         self._test_was_paused = False    # a test sound started on a paused radio: paused again after it
         self._tried: set[str] = set()     # settings heard but not saved (save=False): a save of the same value still writes
@@ -567,7 +569,43 @@ class SpeakerControl:
                 vol = self.before_zero
             if vol > 0:
                 self.settled_volume = vol
-            write_atomic(self.state_file, json.dumps({"volume": vol}))
+            self._write_state({"volume": vol, "paused": self._paused, **self._at_zero()})
+
+    def _at_zero(self) -> dict:
+        """(turned right down: the volume saved is the one from before, so the noise layer must be told not to start)"""
+        return {"zero": True} if self.speaker.volume == 0 else {}
+
+    def _write_state(self, state: dict) -> None:
+        """(Only if it's changed: the card is spared.)"""
+        if self._leaving:
+            return
+        try:
+            if json.loads(self.state_file.read_text()) == state:
+                return
+        except (OSError, ValueError):
+            pass
+        write_atomic(self.state_file, json.dumps(state))
+
+    def leave(self, off: bool = False, playing: bool | None = None) -> None:
+        """Save for a shutdown (off) or a restart someone asked for: restart.py then knows it isn't a power cut.
+        Nothing after this changes it (the pause that silences the radio as it goes). playing: was it, if a menu
+        has paused it since."""
+        self.save_now()
+        if self.state_file is None or self._leaving:
+            return
+        state = {"volume": self.settled_volume}
+        if not off:
+            state |= {"paused": self._paused if playing is None else not playing, "asked": True, **self._at_zero()}
+        self._write_state(state)
+        self._leaving = True
+
+    def _save_soon(self) -> None:
+        """(the lock held) Save once things have been still for a few seconds."""
+        if self._save_timer is not None:
+            self._save_timer.cancel()
+        self._save_timer = threading.Timer(SAVE_AFTER_S, self._save)
+        self._save_timer.daemon = True
+        self._save_timer.start()
 
     def save_now(self) -> None:
         """Save the volume straight away, e.g. before a shutdown."""
@@ -586,11 +624,7 @@ class SpeakerControl:
             was = self.speaker.volume
             self.speaker.volume = max(0, min(100, int(volume)))
             crossed = (was == 0) != (self.speaker.volume == 0)
-            if self._save_timer is not None:
-                self._save_timer.cancel()
-            self._save_timer = threading.Timer(SAVE_AFTER_S, self._save)
-            self._save_timer.daemon = True
-            self._save_timer.start()
+            self._save_soon()
         if crossed and hasattr(self.speaker, "resync"):
             self.speaker.resync()            # (a noise layer at 0 is silent: the amp off; back above 0, on)
 
@@ -954,6 +988,8 @@ class SpeakerControl:
                 return
             self._paused = False
             self.speaker.set_enabled(True)
+            if self.state_file is not None:
+                self._save_soon()
         log.info("speaker: play")
         self._join()
 
@@ -964,6 +1000,8 @@ class SpeakerControl:
                 return
             self._paused = True
             self.speaker.set_enabled(False)
+            if self.state_file is not None:
+                self._save_soon()
         log.info("speaker: pause")
         self._leave()
 

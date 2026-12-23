@@ -447,13 +447,14 @@ class KnobChannels:
 
     def heard(self) -> bool:
         """The station tuned: once its sound's coming (or it's been replaced, or given
-        up on, or the radio's paused -- the knob turned to zero, the sleep timer), the hiss goes. True when there's nothing more to wait for."""
+        up on, or its receiver is busy, or the radio's paused -- the knob turned to zero, the sleep timer), the hiss goes. True when there's nothing more to wait for."""
         with self._lock:
             preset, since = self._waiting, self._waiting_since
         if preset is None:
             return True
         playing = presets_mod.same(preset, self.presets.current())
         if (playing and self._has_sound(preset)) or not playing \
+                or getattr(self.presets.station, "radio_busy", None) \
                 or self.clock() - since > SOUND_WAIT_S or getattr(self.control, "paused", False):
             with self._lock:
                 if self._waiting is not preset:

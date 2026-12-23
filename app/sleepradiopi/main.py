@@ -23,6 +23,7 @@ from sleepradiopi.audio.speaker import SpeakerControl, SpeakerOutput, TeeOutput
 from sleepradiopi.broadcast.station import Station
 from sleepradiopi.config import atomic
 from sleepradiopi.config.settings import DEFAULT_PATH, load, read_config, save, save_setting
+from sleepradiopi import restart as restart_mod
 from sleepradiopi import startup_sound
 from sleepradiopi import wifi
 from sleepradiopi.updater import Updates
@@ -181,6 +182,21 @@ def _hotspot() -> dict | None:
     return st.get("hotspot") if st.get("mode") == "hotspot" else None
 
 
+def _play_if_day(control, home: Path, wait_s: float = 300.0) -> None:
+    """Kept quiet because it seemed to be night, by a clock that had stopped with the power (no RTC): once the real
+    time is known and it's day after all, it plays, as it would have -- unless it's been played since."""
+    if restart_mod.clock_known():
+        return
+    end = time.monotonic() + wait_s
+    while not restart_mod.clock_known():
+        if time.monotonic() > end:
+            return
+        time.sleep(1)
+    if control.paused and not restart_mod.is_night(home):
+        logging.info("it's day after all: playing")
+        control.play()
+
+
 def _wifi_event(announcer, was: dict | None, st: dict) -> None:
     """Say what the Wi-Fi is doing while it's being set up: a tune at once, then
     the words in the plain voice (instant, and there before the DJ's is).
@@ -271,6 +287,25 @@ def _say_alert(station, control, words: str, label: str) -> None:
     logging.getLogger(__name__).info("notify: said %r", words[:80])
 
 
+def _say_busy(station, control, words: str) -> None:
+    """A station chosen on the radio itself can't start yet (its receiver is busy): why, on the speaker, in Flite's
+    voice (quick on a Zero), or the plain one without it. In the background: the show thread goes on."""
+    def run():
+        try:
+            audio = _speak_flite(station, words)
+            if audio is None:
+                _say_plainly(control, words)
+            elif not control.paused:
+                from sleepradiopi.io.announce import Clip
+                control.play_clip(Clip(audio, "notice", "Notice"))
+        except Exception:
+            logging.exception("couldn't say why the station is waiting")
+    if control.paused:
+        return
+    logging.info("say: %s", words)
+    threading.Thread(target=run, name="say-busy", daemon=True).start()
+
+
 def _lightning_bell(station, control) -> None:
     """Lightning near (playback/lightning.py): the bell, then how near the storm is in Flite's voice, on the speaker --
     over the show, or on its own while paused -- as the notification mode allows (muted | armed while playing |
@@ -332,12 +367,39 @@ def _knob_wifi_on(announcer) -> None:
     _wifi_back_on()
 
 
-def _wifi_watch(announcer) -> None:
+WIFI_GONE_SAY_S = 15.0   # a blip shorter than this isn't worth words
+
+
+class WifiWords:
+    """By day, on a radio that's playing: the Wi-Fi gone for a while, and back again, are said. Never at night (a
+    router restarting at 3 am wakes nobody), nor on a paused radio. "Back" only follows a "gone" that was said."""
+
+    def __init__(self, announcer, wanted, clock=time.monotonic) -> None:
+        self.announcer, self.wanted, self.clock = announcer, wanted, clock
+        self.gone_at: float | None = None
+        self.said = False
+
+    def step(self, st: dict) -> None:
+        from sleepradiopi.io import announce
+        if st.get("reconnecting") and not st.get("setup"):
+            if self.gone_at is None:
+                self.gone_at = self.clock()
+            if not self.said and self.clock() - self.gone_at >= WIFI_GONE_SAY_S and self.wanted():
+                self.said = self.announcer.say([announce.WIFI_GONE], announce.cue("failed"), plain=True)
+            return
+        if self.said and st.get("mode") == "station" and self.wanted():
+            self.announcer.say([announce.WIFI_BACK], announce.cue("joined"), wait=20, plain=True)
+        self.gone_at, self.said = None, False
+
+
+def _wifi_watch(announcer, words: WifiWords | None = None) -> None:
     was = None
     while True:
         st = wifi.status()
         try:
             _wifi_event(announcer, was, st)
+            if words is not None:
+                words.step(st)
         except Exception:
             logging.exception("wifi watch")
         was = st
@@ -459,9 +521,9 @@ NOTHING_TO_PLAY_CONFIRM_S = 150           # (the boot watchdog gives the new ver
 
 def _can_confirm(station: Station, waited: float) -> bool:
     """Music has played (a song, or an internet radio station), or there is none to play (an empty
-    library, no station tuned) and the station has now been up a couple of minutes: with no music a
+    library, no station tuned; or the station tuned is waiting for a busy receiver) and the station has now been up a couple of minutes: with no music a
     radio could never confirm, and every update to it would be rolled back."""
-    return station.music_started or (station.nothing_to_play and waited >= NOTHING_TO_PLAY_CONFIRM_S)
+    return station.music_started or ((station.nothing_to_play or station.radio_busy) and waited >= NOTHING_TO_PLAY_CONFIRM_S)
 
 
 def _fetch_standard_voice(jobs: VoiceJobs, control=None, online=None) -> None:
@@ -683,6 +745,7 @@ def _service_menu(station: Station, control, presets, config_file: Path, ready=l
 
     def restart(words):
         quiet_then_say(words)
+        control.leave(playing=was_playing[0])
         if not power.request_restart():
             _restart_soon(control)    # (a desktop: at least restart the station)
 
@@ -804,6 +867,13 @@ def main() -> None:
     tts = TtsWorker(voices, settings.broadcast_voice) if settings.broadcast_voice else None
     stream = Mp3Output(enabled=settings.web_stream or not settings.speaker_enabled)
     speaker = control = announcer = lamps = None
+    home = Path.home()
+    quiet_why = restart_mod.quiet(home)          # (read before anything here saves the speaker's state again)
+    noise_waits = bool(quiet_why) and restart_mod.noise_stays_off(home)
+    if quiet_why:
+        logging.getLogger(__name__).info("coming back quiet after a restart nobody asked for: %s",
+                                         "it was paused" if quiet_why == "paused" else "it's night")
+    at_night = lambda: restart_mod.clock_known() and restart_mod.is_night(home)
     if settings.speaker_enabled:
         # (the start-up sound chimes, then ticks, until the speaker first opens: SpeakerOutput._open)
         amp = AmpMute() if settings.amp_mute_gpio else None
@@ -818,7 +888,8 @@ def main() -> None:
             speaker, station.listener_joined, station.listener_left,
             state_file=Path.home() / ".local" / "state" / "sleepradiopi" / "speaker.json",
             default_volume=settings.speaker_volume, config_file=args.config,
-            noise=(settings.noise_on, settings.noise_kind, settings.noise_mix),
+            # (its setting is kept: after a power cut at night, or turned down to zero, the noise isn't started by itself either)
+            noise=(settings.noise_on and not noise_waits, settings.noise_kind, settings.noise_mix),
             knob_mode=settings.knob_mode, knob_step=settings.knob_step)
         try:
             control.eq_slots = validate_slots(settings.eq_slots)      # the buttons in EQ mode
@@ -840,7 +911,8 @@ def main() -> None:
         # The sides test's "Left speaker" / "Right speaker": the DJ's voice once it's loaded, the
         # plain one until then (a new build's wiring is checked before there's a DJ's voice at all).
         control.speech = lambda text: station.render_speech(text) if on_air() else plain_voice.render(text)
-        threading.Thread(target=_wifi_watch, args=(announcer,), name="wifi-watch", daemon=True).start()
+        by_day = lambda: not control.paused and restart_mod.clock_known() and not at_night()
+        threading.Thread(target=_wifi_watch, args=(announcer, WifiWords(announcer, by_day)), name="wifi-watch", daemon=True).start()
         if station._has_voice:
             threading.Thread(target=_make_warming_up, args=(station, on_air), name="warming-up",
                              daemon=True).start()
@@ -862,6 +934,9 @@ def main() -> None:
         station.paused_by_sleep = lambda: control.slept
         station.speaker_paused = lambda: control.paused
         station.on_book_end = control.pause
+        station.wifi_gone = lambda: bool(wifi.status().get("reconnecting"))
+        station.is_night = at_night
+        station.on_silent_night = control.pause
         menu = presets.menu = _service_menu(station, control, presets, args.config, ready=on_air)
         menu.selector = cathedral
         from sleepradiopi.broadcast.station import _tick
@@ -1021,7 +1096,7 @@ def main() -> None:
     updates = Updates(settings.update_source, say=lambda text: _say_now(station, control, text))
     if control is not None:
         updates.paused = lambda: control.paused
-    if control is not None and updates.quiet_start():
+    if control is not None and (updates.quiet_start() or (quiet_why and (updates.state / "pending.json").exists())):   # (paused while it went in)
         # Back from an update that was installed while the radio was paused: it stays paused. The show
         # still runs, unheard (a listener, the speaker off), until music has played and the update is
         # confirmed -- or the boot watchdog would take it for a broken one and roll it back.
@@ -1035,8 +1110,11 @@ def main() -> None:
         threading.Thread(target=_after_first_song, args=(station, updates, unheard_done),
                          name="update-confirm", daemon=True).start()
     else:
-        if control is not None and not settings.programme_mode:
-            # a bedside radio plays as soon as it's powered (in programme mode: quiet until one's on):
+        if control is not None and quiet_why:
+            if quiet_why == "night" and not settings.programme_mode:
+                threading.Thread(target=_play_if_day, args=(control, home), name="play-if-day", daemon=True).start()
+        elif control is not None and not settings.programme_mode:
+            # a bedside radio plays as soon as it's switched on (restart.py: but not after a power cut at night, or while paused; in programme mode: quiet until one's on):
             # what's been chosen for switch-on, if anything, else what was on last
             presets.power_on()
             control.play()
@@ -1143,6 +1221,7 @@ def main() -> None:
                           else "always" if settings.lightning_bell is not False else "off")
     lightning_mod.BELL = lightning_mod.WHEN != "off"
     if control is not None:
+        station.on_busy = lambda words: _say_busy(station, control, words)
         lightning_mod.watch.on_bell = lambda: _lightning_bell(station, control)
     from sleepradiopi.playback import notify as notify_mod
     from sleepradiopi.config.clock import clock_trusted as _clock_trusted

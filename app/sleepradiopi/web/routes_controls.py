@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import json
+import time
 import threading
 from sleepradiopi.audio.eq import known as known_band
 from sleepradiopi.config.settings import load as load_settings
@@ -190,6 +191,7 @@ def build(ctx):
                 if body.get("hold"):
                     presets.hold(n - 1)
                 else:
+                    station.page_chose = time.monotonic()
                     presets.press(n - 1, None if step is None else step - 1)
             elif "steps" in body:
                 if not isinstance(body["steps"], list):
@@ -295,6 +297,7 @@ def build(ctx):
                 i = body["play"]
                 if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(dial):
                     raise ValueError("play: a station on the dial")
+                station.page_chose = time.monotonic()
                 presets._play(dial[i], "the page's dial")
         except (ValueError, TypeError, AttributeError) as e:
             self._error(str(e) if isinstance(e, ValueError) else "send {\"dial\": [...]} or {\"tunes\"}")

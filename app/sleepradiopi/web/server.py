@@ -64,7 +64,7 @@ def _restart_soon(speaker) -> None:
         time.sleep(1)
         log.info("restarting to apply the loaded settings")
         if speaker is not None:
-            speaker.save_now()
+            speaker.leave()
         os._exit(RESTART_EXIT)
     threading.Thread(target=go, daemon=True).start()
 

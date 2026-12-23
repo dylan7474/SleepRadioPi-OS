@@ -23,6 +23,10 @@ class FakeSpeaker:
     def save_now(self):
         self.saved = True
 
+    def leave(self, off=False):
+        self.off = off
+        self.save_now()
+
     def pause(self):
         self.paused = True
 

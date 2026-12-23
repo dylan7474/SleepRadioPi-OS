@@ -349,6 +349,11 @@ Actions, Sleep timer and Radio folders open:
   shown as its title. One dongle takes in one multiplex, so every radio
   playing DAB from the same receiver is on the same one: the last to choose
   decides.
+- **A receiver that's busy says so.** If the dongle is lent out (a satellite
+  pass, a DAB scan), the station chosen waits for it and starts by itself,
+  and the page and the remote show why and for how long. Chosen on the radio
+  itself -- a button, the dial, or coming back at power-on -- it's said aloud,
+  once.
 - **Other people's receivers as stations.** Thousands of software radios are
   on the internet for anyone to tune, mostly radio amateurs' own. A station
   whose address is a receiver's own link plays it, with no browser: an

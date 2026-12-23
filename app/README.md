@@ -1766,6 +1766,11 @@ The cards:
   handler gives its own Cache-Control). The page projects it about the aerial (`/api/aircraft` `"at"`) with the same azimuthal
   equidistant projection as the rings (distance and bearing), so the aircraft, drawn from `nm`/`deg`, sit exactly on it. Nothing is
   fetched from a third party (an earlier build used Esri's tiles; their terms don't allow keeping them, so it was replaced).
+  *DEV* (`playback/devfeeds.py`, `GET /api/dev`; no address of its own: the host of `radio433.ADDRESS`, port 8077): `devfeeds.DevFeeds` (a `Kept`,
+  `EVERY_S` 20, `LAN`, nothing on the card) GETs `http://<host>:8077/`, whatever a program there is trying out:
+  `{"feeds": [{"key", "title", "about", "columns", "rows", "lines"}...]}`, each a table, a log (newest first) or both, and optionally a timeline
+  (`"from"`, `"to"`, `"lanes": [{"name", "on", "note", "spans": [[from, to, words, something came of it]...]}]`). Shown raw, cut to size, so a new
+  experiment needs nothing new here. Tile `"dev"`, only while something answers; the window is `UI.dev` in desktop.html.
   *Radiosondes* (`playback/sondes.py`, `GET /api/sondes`; no address of its own: it uses `radio433.ADDRESS`, so the 433 MHz window's
   `POST /api/radio433` starts and forgets both): `sondes.Sondes` (a `Kept`, `EVERY_S` 15, `LAN`, nothing on the card) GETs `<base>/sondes`
   and `/status`. The service only knows a flight while it hears it, so the radio keeps the newest `KEEP` (8) flights in memory under `_mem`
@@ -2116,7 +2121,15 @@ The cards:
   **paused** radio, it says nothing and comes back paused: the show runs
   unheard (speaker off, in real time) until music has played and the update
   is confirmed, then stops (a `stay-paused` file in `/data/radio/.update`,
-  read once at the next start; a power cut still plays, as a radio does).
+  read once at the next start). **After a power cut** (`restart.py`) a
+  radio comes back as it was: paused stays paused, with no chime; and at
+  night (the day/night times of the buttons, 21:00 to 07:00 unless changed)
+  one that was playing comes back quiet too, its noise included, until it's
+  played. A restart asked for, or switching on after *Shut down*, plays.
+- **The Wi-Fi gone** (a router restarting): a station or podcast waits for it
+  (up to 10 minutes) and carries on by itself. By day a playing radio says
+  the Wi-Fi has gone, and that it's back; at night nothing is said, and a
+  station that stays silent is paused, never swapped for the show.
 - **DJ lines** — the lines the DJ says before introducing a song when a
   theme's *70s hooks* are on: the 78 that come with the radio, and your own
   (they join the shuffle on every theme with hooks on). Every line can be

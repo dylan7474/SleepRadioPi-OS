@@ -93,6 +93,25 @@ class StreamError(Exception):
     """A station couldn't be reached or played, or the directory search failed."""
 
 
+def _refusal(e: urllib.error.HTTPError) -> str:
+    """Why a station said no: in its own words if it gave any (a receiver of your own answers {"error": "..."})."""
+    try:
+        if "json" in (e.headers.get("Content-Type") or ""):
+            said = json.loads(e.read(4000))["error"]
+            if isinstance(said, str) and said.strip():
+                return " ".join(said.split())[:200]
+    except Exception:                                  # (no words: the code will do)
+        pass
+    return f"the station said {e.code} {e.reason}"
+
+
+def busy(why: str | None) -> tuple[str, str] | None:
+    """A receiver of your own that's only busy (receiver/sleepradio_receiver.py: "the dongle is busy with a satellite
+    pass: try again in 4 minutes"): (what with, how long). None: any other reason, not worth waiting for."""
+    m = re.fullmatch(r"the dongle is (.+): try again in (.+)", why or "")
+    return (m[1], m[2]) if m else None
+
+
 # --- stations ---------------------------------------------------------------------------
 
 def validate_station(d) -> dict:
@@ -618,7 +637,7 @@ class RadioStream:
                 self.total_bytes = int(m.group(1))
             return resp
         except urllib.error.HTTPError as e:
-            raise StreamError(f"the station said {e.code} {e.reason}") from None
+            raise StreamError(_refusal(e)) from None
 
     def _follow(self, url: str) -> None:
         for _ in range(MAX_HOPS):

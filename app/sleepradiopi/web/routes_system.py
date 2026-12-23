@@ -69,7 +69,7 @@ def build(ctx):
             return
         log.info("%s requested from %s", "restart" if restart else "shutdown", self.address_string())
         if speaker is not None:
-            speaker.save_now()
+            speaker.leave(off=not restart)
             speaker.pause()
         if restart:
             self._send(json.dumps({"restarting": request_restart()}).encode(), "application/json")

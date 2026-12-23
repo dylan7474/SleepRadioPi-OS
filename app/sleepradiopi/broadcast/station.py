@@ -89,6 +89,11 @@ SPEED_MIN, SPEED_MAX = 0.5, 1.5   # DJ / news speech speed (x the voice's own pa
 RADIO_PREBUFFER_S = 1.0   # internet radio: audio in hand before it plays (and after a stall)
 RADIO_GIVE_UP_S = 45.0    # no sound from a station this long: back to the show (Wi-Fi can be slow at boot)
 RADIO_RETRY_S = 3.0       # wait between reconnects
+NETWORK_WAIT_S = 600.0    # ...while the Wi-Fi is away (a router restarting), a station that was sounding is waited for this long
+NETWORK_BOOT_S = 120.0    # ...or, not heard since it was chosen or switched on (the radio may be away from home), this long
+NETWORK_GRACE_S = 120.0   # the Wi-Fi back: the internet behind it can take a while longer
+RADIO_BUSY_RETRY_S = 10.0 # ...to a receiver of your own that said it's busy (it's waited for, however long it takes)
+PAGE_CHOSE_S = 20.0       # chosen on a page this lately: whoever chose it can read why there's no sound
 TTS_IDLE_S = 30.0         # (tts.worker.IDLE_S: the voice is let go after this long unused; held up while an ebook reads)
 BOOK_SAVE_S = 30.0        # an audiobook's place is saved this often while it plays (and on pause)
 BOOK_BACK_SLEEP_MS = 60_000   # resuming after the sleep timer: a minute back (you'd dozed off)
@@ -344,6 +349,16 @@ class Station:
         self.radio_stream = None             # the open stream, while a station plays (a receiver's can be retuned)
         self.monitor = None                  # playback/monitor.Monitor, if main.py gave it one
         self.radio_playing = False           # its sound is on air (not tuning in / reconnecting)
+        self._busy: tuple = (None, None)     # (the source, why its receiver can't play it yet): see radio_busy
+        # The network, for a station gone silent (main sets these): is the Wi-Fi away just now? is it night? And what to
+        # do then, instead of starting the music show in the small hours: pause the radio.
+        self.wifi_gone: Callable[[], bool] = lambda: False
+        self.is_night: Callable[[], bool] = lambda: False
+        self.on_silent_night: Callable[[], None] | None = None
+        self._network = (-1e9, -1e9, False)  # (looked at, the Wi-Fi's absence excused till, night): see _give_up
+        self.page_chose = -1e9               # when a page (not the radio's own buttons) last chose something: monotonic
+        # Called with the words when a receiver is busy and nobody's at a page to read them: said on the speaker.
+        self.on_busy: Callable[[str], None] | None = None
         self.radio_stalls = 0                # times a radio stream ran dry and came back (logged: _log_radio_stall)
         self.source_error: str | None = None # why the last source stopped
         # Called with the source (or None) when it changes, so it can be saved
@@ -828,8 +843,8 @@ class Station:
         with self._lock:
             if self._source is tuned:
                 self._source = None
-                self.source_error = f"{tuned['name']}: {why}"
-        log.warning("radio: giving up on %s (%s): back to the show", tuned["name"], why)
+                self.source_error = f"{tuned.get('name') or tuned.get('title')}: {why}"
+        log.warning("radio: giving up on %s (%s): back to the show", tuned.get("name") or tuned.get("title"), why)
         # (still saved: after a restart, e.g. with the Wi-Fi back, it's tried again)
 
     def _album_by_folder(self, folder, root="music", deep=False) -> dict | None:
@@ -931,9 +946,54 @@ class Station:
         mine, loud = self._loudness
         return loud.get("amp_plus") if mine is not None and mine is self._source else None
 
+    def _give_up(self, source: dict, last_sound: float, heard: bool, why: str) -> bool:
+        """Has a station (or podcast) been silent so long that it's given up on? True: it's been dealt with, stop
+        playing it. Usually that's back to the show, but the network is waited for; and at night one that was
+        sounding never turns into music by itself: it's waited for, then the radio is paused, still tuned to it."""
+        now = time.monotonic()
+        at, excused, night = self._network
+        if now - at >= 1.0:
+            if self.wifi_gone():
+                excused = now + NETWORK_GRACE_S
+            night = self.is_night()
+            self._network = (now, excused, night)
+        silent, network = now - last_sound, now < excused
+        if silent <= RADIO_GIVE_UP_S:
+            return False
+        if night and (heard or network) and self.on_silent_night is not None:
+            if silent <= NETWORK_WAIT_S:
+                return False
+            log.warning("radio: no sound for %d min, at night: pausing", silent // 60)
+            self.on_silent_night()
+            return True
+        if network and silent <= (NETWORK_WAIT_S if heard else NETWORK_BOOT_S):
+            return False
+        self._give_up_radio(source, why)
+        return True
+
+    @property
+    def radio_busy(self) -> str | None:
+        """The station that's on is waiting for its receiver (e.g. a satellite pass has it): the words for that, or None."""
+        source, words = self._busy
+        return words if source is not None and source is self._source else None
+
+    def _receiver_busy(self, tuned: dict, doing: str, wait: str) -> str:
+        """The receiver said it's busy: the words for the pages. The first time, said aloud too if no page chose this."""
+        words = f"The receiver is {doing}: starts in {wait}"
+        first, self._busy = self.radio_busy is None, (tuned, words)
+        if first:
+            log.info("radio: %s: %s", tuned["name"], words)
+            if self.on_busy is not None and time.monotonic() - self.page_chose > PAGE_CHOSE_S:
+                try:
+                    self.on_busy(f"The receiver is {doing}. {tuned['name']} should start in {wait}.")
+                except Exception:
+                    log.exception("radio: couldn't say why it's waiting")
+        return words
+
     def _run_radio(self, tuned: dict) -> None:
         """Play a station until the source changes, the show ends, or it stays
-        silent for RADIO_GIVE_UP_S (then the show plays instead)."""
+        silent for RADIO_GIVE_UP_S (then the show plays instead). A receiver of your
+        own that says it's busy is waited for."""
         name = tuned["name"]
         on_air = self.on_air = OnAir("radio", "Tuning in…", name)
         self.next_track = None
@@ -942,7 +1002,7 @@ class Station:
         self.history.appendleft({"kind": "radio", "text": name, "at": time.time()})
         leveller, evener = self._levellers(tuned)
         cleaner = denoise.Switch() if _is_receiver(tuned["url"]) else None    # (a receiver: its noise reduction, if that's on)
-        last_sound = time.monotonic()
+        last_sound, heard = time.monotonic(), False
         why = "no sound from the station"
         while not self._halted():
             stream = self.radio_stream = radio_mod.open_stream(tuned["url"])     # (the rig on the desktop tunes it: web/server.py)
@@ -964,19 +1024,19 @@ class Station:
                         if stream.ended and not stream.buffered_s:
                             why = stream.ended
                             break
-                        if time.monotonic() - last_sound > RADIO_GIVE_UP_S:
-                            self._give_up_radio(tuned, why if stream.ended else "no sound from the station")
+                        if self._give_up(tuned, last_sound, heard, why if stream.ended else "no sound from the station"):
                             return
                         self._write(pcm.silence(0.05))
                         continue
                     if not playing:
                         playing = self.radio_playing = True
+                        self._busy = (None, None)
                         if stalled_at is not None:
                             self._log_radio_stall(name, time.monotonic() - stalled_at, stream)
                             stalled_at = None
                         on_air.title = self.radio_title or name
                         on_air.started = time.time()
-                    self._radio_heard = True
+                    self._radio_heard = heard = True
                     last_sound = time.monotonic()
                     on_air.title = self.radio_title or name
                     if cleaner is not None:
@@ -994,13 +1054,18 @@ class Station:
                 self.radio_playing = False
             if self._halted():
                 break
-            on_air.title = "Reconnecting…"
-            log.info("radio: %s: %s; reconnecting", name, why)
-            deadline = time.monotonic() + RADIO_RETRY_S
+            busy = radio_mod.busy(why)
+            if busy:
+                on_air.title = self._receiver_busy(tuned, *busy)
+                last_sound = time.monotonic()        # (it's there, and says when: not given up on)
+            else:
+                self._busy = (None, None)
+                on_air.title = "Waiting for the Wi-Fi…" if self.wifi_gone() else "Reconnecting…"
+                log.info("radio: %s: %s; reconnecting", name, why)
+            deadline = time.monotonic() + (RADIO_BUSY_RETRY_S if busy else RADIO_RETRY_S)
             while time.monotonic() < deadline and not self._halted():
                 self._write(pcm.silence(0.1))
-            if time.monotonic() - last_sound > RADIO_GIVE_UP_S:
-                self._give_up_radio(tuned, why)
+            if self._give_up(tuned, last_sound, heard, why):
                 return
         self.radio_title = None
 
@@ -2566,7 +2631,7 @@ class Station:
         self.history.appendleft({"kind": "episode", "text": f"{source['title']} — {source.get('show_title', '')}",
                                  "at": time.time()})
         saved_at = time.monotonic()
-        last_sound = time.monotonic()
+        last_sound, heard = time.monotonic(), False
         self.book_now = self._episode_state(source, pos)
         try:
             while not self._halted():
@@ -2607,17 +2672,13 @@ class Station:
                             playing = False
                             if stream.ended and not stream.buffered_s:
                                 break
-                            if time.monotonic() - last_sound > RADIO_GIVE_UP_S:
-                                with self._lock:
-                                    if self._source is source:
-                                        self._source = None
-                                        self.source_error = f"{source['title']}: {stream.ended or 'no sound from the podcast'}"
+                            if self._give_up(source, last_sound, heard, stream.ended or "no sound from the podcast"):
                                 return
                             self._write(pcm.silence(0.05))
                             continue
                         playing = True
                         last_sound = time.monotonic()
-                        self._radio_heard = True
+                        self._radio_heard = heard = True
                         self._write(evener.process(leveller.process(block)))
                         pos += len(block) * 1000 / pcm.SAMPLE_RATE
                         if not total and stream.total_bytes:  # no length in the feed: from the size (~128 kbps)
@@ -3156,7 +3217,7 @@ class Station:
                 now = self._book_state(book, self.book_positions.get(src["key"])) if book else {}
             return {**src, **now, "playing": on_air is not None and on_air.kind == "book"}
         if src["kind"] == "radio":
-            return {**src, "title": self.radio_title,
+            return {**src, "title": self.radio_title, "busy": self.radio_busy,
                     "playing": self.radio_playing and on_air is not None and on_air.kind == "radio"}
         album = self._source_album(src)
         if src["kind"] == "playlist":

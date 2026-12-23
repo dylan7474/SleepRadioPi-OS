@@ -180,6 +180,7 @@ def build(ctx):
                 save_setting(config_file, "radio_stations", stations)
         else:
             tuned = tuned if action == "play" else None
+            station.page_chose = time.monotonic()
             station.tune(tuned)                  # (the station saves it: on_source)
             if tuned is not None and speaker is not None:
                 speaker.play()               # choosing a station means "play it"

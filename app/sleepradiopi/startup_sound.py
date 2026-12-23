@@ -8,7 +8,8 @@ show is running (never while it's starting) and kept in the cache, so from
 the second start-up on it plays straight after the chime.
 
 It plays at the speaker's saved volume (0 = silent), and not at all if the
-speaker is off or "startup_sound" is false in the config. After the words it
+speaker is off, "startup_sound" is false in the config, or the radio is to come
+back quiet after a power cut (it was paused, or it's night: restart.py). After the words it
 ticks softly every few seconds (like a clock) while the station loads, until
 the station asks it to stop (STOP) -- the station then ticks on itself until
 the DJ's welcome is ready. While it plays it holds a lock file, so the
@@ -134,6 +135,11 @@ def parts(home: Path):
     play, voice, volume = settings(home)
     level = gain(volume)
     if not play or level == 0:
+        return
+    from sleepradiopi import restart
+    why = restart.quiet(home)
+    if why:
+        print(f"no start-up sound: coming back quiet ({why})", flush=True)
         return
     yield cached_chime(home, level)
     speech = speech_file(home, voice)
