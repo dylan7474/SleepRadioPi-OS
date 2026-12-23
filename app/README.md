@@ -1306,6 +1306,25 @@ The cards:
   local airband, 70 cm repeaters -- up to 64 channels within the 1.9 MHz a
   dongle hears at once; it's then a folder like the others, and *Remove this
   band* in its window takes it away again (the built-in two stay).
+- **Ham radio** (`/rig`) — the amateur bands as the front panel of a
+  transceiver, a page of its own: the *Ham radio* icon on the desktop (put
+  there once, beside *Receivers*; also in the Receivers folder's toolbar).
+  Everything on it works the receiver the radio is playing:
+  - *BANDS* 80 m to 10 m, 2 m and 70 cm; *GEN* steps through the broadcast
+    bands. *VFO / TUNE*: drag it round or turn the wheel over it; click the
+    waterfall to go there, drag it to slide along. *LOCK*, *STEP*, *ZOOM* and
+    *SWAP* (the last spot). *MODES*: CW, SSB (press again: LSB / USB), AM, FM
+    and DIGI.
+  - *RECEIVER* chooses yours, a saved KiwiSDR or OpenWebRX, or one found on
+    the internet, on the same frequency so they can be compared; *Back to*
+    returns to what the radio was playing. If a receiver is busy, full or has
+    stopped, the screen says so (`source.busy` and `source.trouble` in
+    `/api/status`).
+  - *DECODE* reads CW, FT8, FT4, PSK31 and RTTY: one line under the waterfall,
+    or *more*, which fills the screen. *LOG*: who has been heard. *NR* is the
+    noise reduction.
+  - The sound is the radio's; the *PHONES* jack moves it to the computer or
+    phone the page is on, and back (*Listen here*).
 - **Find a room** — in the Stations and Receivers folders' toolbars: radio
   amateurs' digital voice rooms (Yaesu System Fusion reflectors: CQ-UK,
   America Link, ...), from the public register Pi-Star also uses (fetched

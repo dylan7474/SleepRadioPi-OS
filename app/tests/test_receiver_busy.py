@@ -131,6 +131,29 @@ def test_another_station_isnt_called_busy(tmp_path) -> None:
     assert st.radio_busy is None
 
 
+def test_a_full_receiver_says_so(tmp_path, monkeypatch) -> None:
+    """Somebody else's receiver with no room: why it isn't heard is on the pages, until it plays."""
+    FakeStream.made = []
+    monkeypatch.setattr(radio, "RadioStream", lambda url: Refused(url, "the receiver is full") if len(FakeStream.made) < 2 else FakeStream(url, blocks=10_000))
+    monkeypatch.setattr(station_mod, "RADIO_RETRY_S", 0.1)
+    st = _station(tmp_path)
+    st.tts = None
+    waiting, after = [], []
+
+    def write(block):
+        if st.radio_playing:
+            after.append(st.status()["source"]["trouble"])
+            st.tune(None)
+        elif st.radio_trouble:
+            waiting.append((st.status()["source"]["trouble"], st.status()["source"]["busy"]))
+    st.output = Counting()
+    st.output.write = write
+    st.tune(DAB)
+    st._switch.clear()
+    st._run_radio(st.source)
+    assert waiting and set(waiting) == {("the receiver is full", None)} and after[0] is None
+
+
 def test_the_dials_hiss_stops_when_the_receiver_is_busy(tmp_path) -> None:
     st, ctl, p, k, clock = _setup(tmp_path)
     p.press(0)

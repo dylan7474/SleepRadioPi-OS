@@ -23,7 +23,7 @@ def test_the_pages_scripts_parse() -> None:
     if deno is None:
         import pytest
         pytest.skip("no deno here to parse the scripts with")
-    for name in ("desktop.html", "remote.html"):
+    for name in ("desktop.html", "remote.html", "rig.html"):
         js = "\n".join(re.findall(r"<script>(.*?)</script>", PAGE.with_name(name).read_text(), re.S))
         r = subprocess.run([deno, "eval", "new Function(await new Response(Deno.stdin.readable).text())"],
                            input=js, capture_output=True, text=True, timeout=60)
@@ -38,6 +38,15 @@ def test_the_remote_too() -> None:
     used = set(re.findall(r'\$\("([A-Za-z0-9]+)"\)', page))
     assert used <= set(ids), used - set(ids)
     assert "fonts.googleapis" not in page                       # (it must work on the hotspot, offline)
+
+
+def test_the_ham_radio_page_too() -> None:
+    page = PAGE.with_name("rig.html").read_text()
+    ids = Counter(re.findall(r'\bid="([A-Za-z0-9]+)"', page))
+    assert [k for k, n in ids.items() if n > 1] == []
+    used = set(re.findall(r'\$\("([A-Za-z0-9]+)"\)', page))
+    assert used <= set(ids), used - set(ids)
+    assert not re.search(r'(src|href)="https?:|@import|url\(', page)      # (nothing fetched from the internet: no Wi-Fi, no page)
 
 
 def test_slash_is_the_remote_and_classic_goes_to_the_desktop(tmp_path) -> None:

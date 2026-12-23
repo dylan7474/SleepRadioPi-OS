@@ -38,7 +38,7 @@ def test_the_radio_starts_and_answers(tmp_path: Path) -> None:
         said = log.read_text()
         assert p.poll() is None, f"the program stopped as it started:\n{said[-3000:]}"
         assert status is not None and "version" in status, said[-3000:]
-        for path in ("/desktop", "/api/rx/ft8", "/api/rx/report", "/api/rx/calibrate", "/api/radio"):      # the pages and what was joined up at the start
+        for path in ("/desktop", "/rig", "/api/rx/ft8", "/api/rx/report", "/api/rx/calibrate", "/api/radio"):      # the pages and what was joined up at the start
             with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as r:
                 assert r.status == 200, path
         time.sleep(1.0)

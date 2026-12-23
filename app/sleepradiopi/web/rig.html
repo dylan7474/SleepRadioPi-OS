@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ham radio</title>
+<!-- The amateur half of the radio as a receiver's front panel (/rig): the same receivers, readers and noise reduction as the
+     desktop's Receivers windows (desktop.html: RXD), through the same addresses (routes_receivers.py). It only receives. -->
+<style>
+*{box-sizing:border-box} html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(circle at 50% 35%,#f4f5f6,#c6cacd);font-family:Inter,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#e6e8e9;user-select:none;-webkit-user-select:none}
+#out{position:fixed;left:16px;right:16px;bottom:8px;display:flex;justify-content:space-between;gap:16px;color:#3a4044;font-size:14px} #out button{font:inherit;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer}
+#stage{position:absolute;left:50%;top:50%;width:1760px;height:850px;transform-origin:0 0}
+#rig{position:absolute;left:50px;top:10px;width:1660px;height:800px;border-radius:14px;background:linear-gradient(180deg,#505356 0,#3d4042 2.5%,#363839 50%,#2c2e2f 98%,#1c1d1e);box-shadow:0 30px 45px -12px #0007,inset 0 1px 0 #7a7e81,inset 0 0 0 2px #1b1c1d}
+.foot{position:absolute;top:808px;width:110px;height:20px;background:#17181a;border-radius:0 0 10px 10px}
+.side{position:absolute;top:18px;bottom:18px;width:20px;background:linear-gradient(90deg,#2a2c2d,#4a4d4f 40%,#2a2c2d)} .handle{position:absolute;top:200px;width:26px;height:410px;border:11px solid #1f2122;border-radius:22px;box-shadow:inset 2px 0 0 #5b5f62,3px 4px 7px #0009}
+.screw{position:absolute;width:34px;height:34px;border-radius:50%;background:radial-gradient(#0f1011 0 26%,#55595c 30%,#2b2d2e 68%);box-shadow:0 0 0 2px #1a1b1c}
+.lab{position:absolute;font-weight:600;font-size:17px;letter-spacing:.4px;text-align:center;transform:translateX(-50%);white-space:nowrap}
+.box{position:absolute;border:2px solid #a9adaf;border-radius:14px;pointer-events:none} .box>span{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:#393b3d;padding:0 12px;font-weight:600;font-size:17px}
+button.k{position:absolute;border:0;border-radius:9px;font-family:inherit;font-weight:600;font-size:18px;line-height:1.05;color:#eceeef;background:linear-gradient(#45484a,#2f3133);box-shadow:0 0 0 3px #161718,0 4px 6px 2px #0008,inset 0 1px 0 #75797c;cursor:pointer;padding:0 2px}
+button.k small:empty{display:none} #lcd *{scrollbar-color:#6c8798 #0a1722} button.k small{display:block;font-size:14px;font-weight:500;color:#c3c8ca;margin-top:3px} button.k:active{transform:translateY(2px);box-shadow:0 0 0 3px #161718,inset 0 1px 0 #555}
+button.k.on{background:linear-gradient(#f2f5f6,#cfd6d9);color:#14181a} button.k.on small{color:#394246} button:focus-visible,.knob:focus-visible{outline:3px solid #7cc4ff;outline-offset:4px}
+#bezel{position:absolute;left:98px;top:78px;width:933px;height:570px;border-radius:26px;background:#08090a;box-shadow:0 0 0 2px #56595b,inset 0 0 12px #000}
+#lcd{position:absolute;left:38px;top:34px;width:857px;height:502px;background:#0c1c2b;overflow:hidden}
+#lcd .chip{position:absolute;border:2px solid #7d97a8;border-radius:7px;height:36px;display:grid;place-items:center;font-weight:600;font-size:18px;color:#f2f6f8} #lcd .chip.hi{background:#dfeaf1;color:#0b1a27;border-color:#dfeaf1}
+#freq{position:absolute;left:262px;width:340px;top:6px;text-align:center;font-weight:700;font-size:54px;line-height:56px;font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap} #freq i{font-style:normal;cursor:ns-resize;border-radius:4px} #freq i:hover{background:#ffffff2e} #freq small{font-size:21px;font-weight:600;margin-left:7px}
+#other{position:absolute;left:330px;width:200px;top:62px;text-align:center;font-family:inherit;font-weight:600;font-size:25px;line-height:30px;color:#9db1bf;background:none;border:0;cursor:pointer;font-variant-numeric:tabular-nums}
+canvas{position:absolute;left:0} #scope{top:102px;width:857px;height:166px;cursor:crosshair} #fall{top:268px;width:857px;height:180px;cursor:crosshair}
+#pass{position:absolute;top:102px;height:346px;background:#ffffff24;border:solid #ffffff70;border-width:0 1px;pointer-events:none} #mid{position:absolute;left:428px;top:102px;width:1.5px;height:346px;background:#ffffffd0;pointer-events:none}
+#strip{position:absolute;left:5px;right:5px;top:452px;height:46px;border:2px solid #6c8798;border-radius:8px;background:#0a1722;display:flex;align-items:end;gap:10px;padding:0 10px 5px;font:500 19px/20px "JetBrains Mono","DejaVu Sans Mono",monospace;overflow:hidden;white-space:pre;cursor:pointer;color:#f1f5f7;text-align:left}
+#strip b{color:#ffd58a;font-weight:600} #strip .run{flex:1;overflow:hidden;display:flex;justify-content:flex-end} #strip .run.left{justify-content:flex-start} .ch{display:inline-block;text-align:center} .ch u{display:block;text-decoration:none;font-size:11px;line-height:12px;letter-spacing:-1.5px;color:#a8bccb;height:13px;font-weight:700;min-width:12px}
+.over{position:absolute;inset:102px 0 0 0;background:#0a1824;padding:14px 22px;display:none;overflow:auto;font-size:18px} .over.show{display:block} .over h2{margin:0 0 8px;font-size:21px} .over table{border-collapse:collapse;width:100%} .over td,.over th{text-align:left;padding:5px 8px;border-bottom:1px solid #2b4356;font-variant-numeric:tabular-nums} .over th{color:#a8bccb;font-weight:600} .cols{display:grid;grid-template-columns:1.25fr 1fr;gap:28px} .over p{margin:10px 0 0;color:#c4d2dc;font-size:16px}
+#msg{display:none;place-content:center;text-align:center;inset:102px 0 54px 0} #msg.show{display:grid} #msg h2{font-size:30px}
+#pane{display:none;position:absolute;left:0;right:0;top:102px;bottom:0;z-index:2;background:#0a1722;border:2px solid #6c8798;border-radius:8px;padding:44px 12px 8px;font:500 18px/25px "JetBrains Mono","DejaVu Sans Mono",monospace;overflow:hidden;color:#dbe5eb} #pane.show{display:block} #pane .ln{display:grid;grid-template-columns:104px 84px 92px 1fr auto;gap:0 6px;white-space:pre} #pane .ln span:last-child{color:#a8bccb;font-weight:500} #pane .run{display:grid;grid-template-columns:104px 1fr;gap:0 10px;margin-bottom:6px} #pane .run>span:first-child{color:#a8bccb} #pane .run>span:last-child{white-space:pre-wrap;overflow-wrap:anywhere} #pane .top{position:absolute;right:12px;top:8px;color:#a8bccb;font-size:15px} #pane .less{position:absolute;right:10px;top:5px;height:30px} #pane .ln.cq{font-weight:800;color:#fff} #pane .ln.me,#pane .ln.me span{background:#dfeaf1;color:#0b1a27}
+#tabs{display:none;position:absolute;left:8px;top:108px;gap:6px;z-index:3} #tabs.show{display:flex} #lcd .b{height:32px;padding:0 12px;border:2px solid #7d97a8;border-radius:7px;background:#0a1722;color:#f2f6f8;font-family:inherit;font-weight:600;font-size:16px;cursor:pointer;margin:0 6px 6px 0} #lcd .b.on{background:#dfeaf1;color:#0b1a27} #lcd .b:disabled{opacity:.4} #lcd input{height:34px;border:2px solid #7d97a8;border-radius:7px;background:#061019;color:#fff;font:500 17px sans-serif;padding:0 10px;width:270px;user-select:text;-webkit-user-select:text} .over{z-index:4} #msg{z-index:1}
+#toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);max-width:80vw;background:#14181a;color:#fff;padding:11px 18px;border-radius:10px;font-size:16px;box-shadow:0 6px 20px #0008;display:none;z-index:9}
+#tabs button{height:30px;padding:0 11px;border:2px solid #7d97a8;border-radius:7px;background:#0a1722;color:#f2f6f8;font-family:inherit;font-weight:600;font-size:16px;cursor:pointer} #tabs button.on{background:#dfeaf1;color:#0b1a27} #tabs button:disabled{opacity:.4}
+.glass{position:absolute;inset:0;background:linear-gradient(115deg,#ffffff12 0 38%,transparent 38.2%);pointer-events:none}
+.knob{position:absolute;border-radius:50%;cursor:grab;touch-action:none;background:radial-gradient(#0000 60%,#0008 72%),conic-gradient(#3b3e40,#75797c,#3a3d3f,#2a2c2d,#6b6f72,#35383a,#2a2c2d,#707477,#3b3e40);box-shadow:0 0 0 7px #1a1b1c,0 0 0 9px #4c4f51,0 14px 20px 6px #0009} .knob:active{cursor:grabbing}
+.knob>div{position:absolute;inset:0;border-radius:50%} .knob .dot{position:absolute;left:50%;top:4px;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:#fff} .knob .dimple{position:absolute;left:36px;top:36px;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 60% 72%,#a4a8ab,#3c3f41 45%,#17191a);box-shadow:0 0 3px #000}
+svg.t{position:absolute;pointer-events:none;overflow:visible}
+.led{position:absolute;width:20px;height:20px;border-radius:50%;background:#1d1f20;box-shadow:0 0 0 3px #17181a;transform:translateX(-50%)} .led.on{background:radial-gradient(#fff,#e8f4ff 45%,#9cc6ea);box-shadow:0 0 0 3px #17181a,0 0 16px 5px #bfe0ffa0}
+#jack{position:absolute;left:955px;top:680px;width:52px;height:52px;border:0;border-radius:50%;background:radial-gradient(#050505 0 34%,#74787b 38%,#e0e3e5 56%,#6b6f72 70%);cursor:pointer;box-shadow:0 2px 4px #000a} #jack:after{content:"";position:absolute;display:none;left:13px;top:13px;width:26px;height:180px;border-radius:13px 13px 8px 8px;background:linear-gradient(90deg,#0c0d0e,#4b4e50,#0c0d0e);z-index:3} #jack.on:after{display:block}
+.val{position:absolute;transform:translateX(-50%);font-size:15px;font-weight:600;color:#d2d7d9;font-variant-numeric:tabular-nums}
+</style></head><body>
+<div id="stage"><div class="handle" style="left:28px"></div><div class="handle" style="left:1706px"></div><div class="foot" style="left:170px"></div><div class="foot" style="left:1480px"></div>
+<div id="rig">
+<div class="screw" style="left:36px;top:33px"></div><div class="screw" style="right:36px;top:33px"></div><div class="screw" style="left:36px;bottom:33px"></div><div class="screw" style="right:36px;bottom:33px"></div>
+<div style="position:absolute;left:128px;top:30px;font-size:32px;font-weight:700">SLEEP RADIO</div><div id="rxName" style="position:absolute;right:640px;top:36px;width:480px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:23px;color:#d0d4d6"></div>
+<div id="bezel"><div id="lcd">
+ <svg id="meter" style="position:absolute;left:8px;top:8px" width="250" height="86" viewBox="0 0 250 86"></svg>
+ <div id="freq"></div><button id="other" title="Swap with this frequency"></button>
+ <div class="chip hi" id="cMode" style="left:616px;top:10px;width:84px"></div><div class="chip" id="cBand" style="left:708px;top:10px;width:84px"></div>
+ <div class="chip" id="cFilt" style="left:616px;top:56px;width:84px"></div><div class="chip" id="cStep" style="left:708px;top:56px;width:84px;font-size:15px"></div>
+ <div style="position:absolute;right:6px;top:12px;text-align:center;font-weight:600;font-size:19px;line-height:21px"><span id="utc"></span><br><small style="font-size:13px;color:#a8bccb">UTC</small></div><div id="cRx" style="position:absolute;right:6px;top:62px;width:50px;text-align:center;font-weight:700;font-size:19px"></div>
+ <canvas id="scope"></canvas><canvas id="fall" width="857" height="180"></canvas><div id="pass"></div><div id="mid"></div>
+ <div id="tabs"></div><div id="pane"></div><div class="over" id="msg"></div><div id="strip"></div><div class="over" id="recv"></div><div class="over" id="log"></div><div class="glass"></div>
+</div></div>
+<div class="box" style="left:1072px;top:88px;width:306px;height:244px"><span style="background:#3c3f41">BANDS</span></div><div id="bands"></div>
+<svg class="t" id="ticks" style="left:1225px;top:478px" width="1" height="1"></svg>
+<div class="knob" id="vfo" tabindex="0" role="slider" aria-label="Tuning" style="left:1118px;top:371px;width:214px;height:214px"><div class="r"><div class="dimple"></div></div></div>
+<div class="lab" style="left:1225px;top:618px">VFO / TUNE</div><button class="k" id="lock" style="left:1330px;top:584px;width:66px;height:46px">LOCK</button>
+<div class="lab" style="left:1502px;top:72px">VOLUME</div><svg class="t" id="tk1" style="left:1502px;top:166px" width="1" height="1"></svg><div class="knob" id="vol" tabindex="0" role="slider" aria-label="Volume" style="left:1456px;top:120px;width:92px;height:92px"><div class="r"><div class="dot"></div></div></div><div class="val" id="vVol" style="left:1502px;top:238px"></div>
+<div class="lab" style="left:1502px;top:276px">SCOPE</div><svg class="t" id="tk2" style="left:1502px;top:370px" width="1" height="1"></svg><div class="knob" id="scl" tabindex="0" role="slider" aria-label="Scope level" style="left:1456px;top:324px;width:92px;height:92px"><div class="r"><div class="dot"></div></div></div><div class="val" id="vScl" style="left:1502px;top:442px"></div>
+<div class="lab" style="left:1472px;top:484px;font-size:15px">RX</div><div class="led" id="lRx" style="left:1472px;top:512px"></div><div class="lab" style="left:1532px;top:484px;font-size:15px">BUSY</div><div class="led" id="lBusy" style="left:1532px;top:512px"></div>
+<button class="k" id="rcv" style="left:1437px;top:562px;width:130px;height:52px;font-size:17px">RECEIVER<small id="sRcv"></small></button>
+<div class="box" style="left:1072px;top:665px;width:488px;height:94px"><span style="background:#303233">MODES</span></div><div id="modes"></div>
+<button class="k" id="dec" style="left:128px;top:682px;width:98px;height:54px">DECODE<small id="sDec"></small></button><button class="k" id="nr" style="left:248px;top:682px;width:98px;height:54px">NR<small id="sNr"></small></button>
+<button class="k" id="stp" style="left:368px;top:682px;width:98px;height:54px">STEP<small id="sStp"></small></button><button class="k" id="zm" style="left:488px;top:682px;width:98px;height:54px">ZOOM<small id="sZm"></small></button><button class="k" id="swp" style="left:608px;top:682px;width:98px;height:54px">SWAP<small>last spot</small></button><button class="k" id="mem" style="left:728px;top:682px;width:98px;height:54px">LOG<small>heard</small></button>
+<div class="lab" id="snd" style="left:981px;top:652px;font-size:15px"></div><button id="jack" title="Move the sound between the radio and this device"></button><div class="lab" style="left:981px;top:742px;font-size:15px">PHONES</div>
+</div></div>
+<div id="out"><a href="/desktop" style="color:inherit">◂ The radio's desktop</a><span id="foot"></span><button id="full">Full screen</button></div><div id="toast" role="status"></div><audio id="here"></audio>
+<script>
+"use strict";
+const $ = i => document.getElementById(i), W = 857, H = 180, LINE = 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function fit() { const s = Math.min(innerWidth / 1780, (innerHeight - 34) / 860); $("stage").style.transform = `translate(${-880 * s}px,${-425 * s - 14}px) scale(${s})`; }
+addEventListener("resize", fit); fit();
+let toastT = 0;
+function toast(t) { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => e.style.display = "none", 5000); }
+const oops = e => toast(e.message[0].toUpperCase() + e.message.slice(1) + ".");
+const keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem("rig." + k)); localStorage.setItem("rig." + k, JSON.stringify(v)); } catch { return null; } };
+
+// ---- the radio, asked (every receiver through it: a receiver of your own too, as the desktop does)
+let locked = false;
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 401) { locked = true; throw new Error("the radio wants its password: sign in on its desktop first"); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `the radio said no (${r.status})`);
+  locked = false; return d;
+}
+const own = (origin, path, body) => { const [what, q] = path.split("?"); return api(`/api/rx/own${what}?base=${encodeURIComponent(origin)}${q ? "&" + q : ""}`, body); };
+const isOwn = u => (/^(https?:\/\/[^/]+)\/audio\?(?:.*&)?(?:band|freq)=/.exec(u || "") || [])[1];
+const isKiwi = u => (/^(https?:\/\/[^/?#]+\/)\?f=[\d.]+[a-z]/i.exec(u || "") || [])[1];
+const isOwrx = u => (/^(https?:\/\/[^/?#]+\/(?:[^?#]*\/)?)#(?:.*,)?freq=\d/i.exec(u || "") || [])[1];
+const rxOf = u => { let o; return (o = isOwn(u)) ? { kind: "own", origin: o } : (o = isKiwi(u)) ? { kind: "kiwi", origin: o } : (o = isOwrx(u)) ? { kind: "owrx", origin: o } : null; };
+const short = n => (String(n || "").split(/\s-\s|\|/).map(p => p.trim()).find(p => p && !/^https?:/i.test(p)) || "").slice(0, 34);
+const host = o => String(o || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+// ---- the bands (key, the name the readers know it by, kHz) and where each kind of signal gathers on them
+const BANDS = [["80M", "80 m", 3500, 3800, 3700, "lsb"], ["60M", "60 m", 5250, 5450, 5398.5, "usb"], ["40M", "40 m", 7000, 7200, 7100, "lsb"], ["30M", "30 m", 10100, 10150, 10120, "cw"], ["20M", "20 m", 14000, 14350, 14200, "usb"],
+  ["17M", "17 m", 18068, 18168, 18130, "usb"], ["15M", "15 m", 21000, 21450, 21250, "usb"], ["12M", "12 m", 24890, 24990, 24950, "usb"], ["10M", "10 m", 28000, 29700, 28500, "usb"], ["2M", "2 m", 144000, 146000, 144300, "usb"], ["70CM", "70 cm", 430000, 440000, 432200, "usb"]];
+const GEN = [["mw", "MW", 531, 1602, 909], ["49m", "49 m", 5900, 6200, 6050], ["41m", "41 m", 7200, 7450, 7300], ["31m", "31 m", 9400, 9900, 9650], ["25m", "25 m", 11600, 12100, 11850], ["22m", "22 m", 13570, 13870, 13700], ["19m", "19 m", 15100, 15800, 15400], ["16m", "16 m", 17480, 17900, 17700]];
+const OTHERS = [["160 m", 1800, 2000], ["6 m", 50000, 52000]];       // (bands the readers know that have no key)
+const SPOT = {
+  ft8: { "160 m": 1840, "80 m": 3573, "60 m": 5357, "40 m": 7074, "30 m": 10136, "20 m": 14074, "17 m": 18100, "15 m": 21074, "12 m": 24915, "10 m": 28074, "6 m": 50313, "2 m": 144174 },
+  ft4: { "80 m": 3575, "40 m": 7047.5, "30 m": 10140, "20 m": 14080, "17 m": 18104, "15 m": 21140, "12 m": 24919, "10 m": 28180, "6 m": 50318, "2 m": 144170 },
+  psk31: { "160 m": 1838, "80 m": 3580, "40 m": 7040, "30 m": 10142, "20 m": 14070, "17 m": 18096, "15 m": 21070, "12 m": 24920, "10 m": 28120 },
+  rtty: { "80 m": 3590, "40 m": 7040, "30 m": 10140, "20 m": 14085, "17 m": 18105, "15 m": 21085, "12 m": 24925, "10 m": 28085 },
+  cw: { "160 m": 1830, "80 m": 3530, "40 m": 7020, "30 m": 10115, "20 m": 14030, "17 m": 18080, "15 m": 21030, "12 m": 24900, "10 m": 28030 } };
+const KINDS = ["ft8", "ft4", "psk31", "rtty"], NAME = { ft8: "FT8", ft4: "FT4", psk31: "PSK31", rtty: "RTTY", wspr: "WSPR", cw: "CW" };
+const bandAt = f => BANDS.find(b => f >= b[2] * 1000 && f <= b[3] * 1000), genAt = f => GEN.find(b => f >= b[2] * 1000 && f <= b[3] * 1000);
+const bandName = f => bandAt(f)?.[1] || OTHERS.find(b => f >= b[1] * 1000 && f <= b[2] * 1000)?.[0] || null;
+
+// ---- what's on: S the radio's state, RAD its stations, LOC your own receivers, L the one being listened to, V what the panel shows
+let S = null, RAD = null, LOC = {}, L = null, sel = keep("sel") || "mine", gone = 0, prev = null, waiting = 0;
+const V = { f: keep("f") || 7100000, mode: keep("mode") || "lsb", other: 7030000, oMode: "cw", lock: false, zoom: 1, si: { cw: 0, voice: 1, am: 1, digi: 0 }, scl: keep("scl") ?? 50, over: "", big: false, want: keep("decode") ?? true, mine: 0 };
+const playing = () => rxOf(S?.source?.url);
+const mineAll = () => [...new Set((RAD?.stations || []).map(s => isOwn(s.url)).filter(Boolean))];
+const webAll = () => { const out = new Map(); for (const s of RAD?.stations || []) { const o = rxOf(s.url); if (o && o.kind !== "own" && !out.has(o.origin)) out.set(o.origin, { ...o, name: RAD.receiver_names?.[o.origin] || (/\(([^)]+)\)\s*$/.exec(s.name) || /· (.+)$/.exec(s.name) || [])[1] || host(o.origin) }); }
+  for (const f of keep("found") || []) if (!out.has(f.origin)) out.set(f.origin, f); return [...out.values()]; };
+const rxName = r => !r ? "" : r.kind === "own" ? (RAD?.receiver_names?.[r.origin] || host(r.origin)) : (L?.origin === r.origin && short(L.st?.name)) || webAll().find(w => w.origin === r.origin)?.name || host(r.origin);
+const on = () => { const p = playing(); return !!p && (sel === "mine" ? p.kind === "own" : p.origin === sel); };     // the radio is playing the receiver chosen here
+const selKind = () => sel === "mine" ? "own" : webAll().find(w => w.origin === sel)?.kind || playing()?.kind || "own";
+const tuned = () => !!L && (L.kind !== "own" || !!L.st?.receiving && (["usb", "lsb", "cw"].includes(L.st.receiving.mode) || !!L.st.tunes));     // tuned like a rig (not a band of channels)
+const chans = () => { const b = L?.kind === "own" && !tuned() && L.bands?.[L.st?.receiving?.band]; return b ? b.channels.filter(c => !c.skip && !c.missing) : []; };
+const reader = () => S?.ft8 || S?.keyboard || (S?.cw ? "cw" : null);
+const kind = () => V.mode === "cw" ? "cw" : V.mode === "usb" && reader() && reader() !== "cw" ? "digi" : V.mode === "am" ? "am" : "voice";
+const dec = () => { const k = kind(), r = reader(); return (k === "cw" && r === "cw") || k === "digi" ? (V.big ? 2 : 1) : 0; };
+const STEPS = { cw: [10, 50, 100], voice: [10, 100, 1000], am: [1000, 5000, 9000], digi: [10, 100] }, step = () => STEPS[kind()][V.si[kind()] % STEPS[kind()].length];
+const PASS = { lsb: [-2700, -300], usb: [300, 2700], am: [-4500, 4500], cw: [-200, 200], nfm: [-6000, 6000], nbfm: [-6000, 6000], wfm: [-90000, 90000] };
+const PITCH = { kiwi: 500, owrx: 800, own: 700 };
+
+// ---- listening: the radio told to play a receiver; and tuning it where it is (one message at a time, the latest wins)
+async function listen(name, url) {
+  const p = S?.source; if (p && !rxOf(p.url)) prev = p.kind === "radio" ? { name: p.name, url: p.url } : { show: true };
+  waiting = Date.now() + 14000; V.mine = Date.now() + 5000; ask = null;
+  try { const d = await api("/api/radio/play", { name: name.slice(0, 60), url }); if (S) S.source = d.source; attach(); face(); await state(); } catch (e) { waiting = 0; oops(e); }
+}
+let ask = null, asking = false;
+async function pump() {
+  if (asking) return; asking = true;
+  while (ask && L) {
+    const w = ask, at = L; ask = null;
+    try {
+      const d = at.kind === "own" ? (w.hold !== undefined ? await own(at.origin, "/hold", { freq: w.hold }) : await own(at.origin, "/tune", { freq: w.freq ?? V.f, mode: w.mode ?? V.mode })) : await api("/api/rx/tune", { base: at.origin, ...w });
+      if (at === L) at.st = at.kind === "own" ? d : { ...at.st, ...d, rows: [] };
+    } catch (e) { V.mine = 0; oops(e); }
+    await new Promise(r => setTimeout(r, 90));
+  }
+  asking = false;
+}
+const there = () => L && (L.kind === "own" ? !!L.st?.receiving : !!L.st?.on && L.st.base === L.origin && !L.st.ended);
+function say(w) { V.mine = Date.now() + 2500; ask = { ...ask, ...w }; if (there()) pump(); else V.mine = Date.now() + 15000; }
+const link = (k, origin, f, m) => k === "own" ? `${origin}/audio?freq=${+(f / 1e6).toFixed(6)}&mode=${m}` : k === "kiwi" ? `${origin}?f=${(f / 1000).toFixed(2)}${m}` : `${origin}#freq=${Math.round(f)},mod=${m}`;
+function minFor(f, mode) {                          // which of your own reaches a frequency (short wave: the one made for it first)
+  const can = Object.entries(LOC).filter(([, l]) => f >= (l.st?.tunable?.[0] ?? 24e6) && f <= (l.st?.tunable?.[1] ?? 1766e6));
+  return (can.find(([, l]) => l.st?.upconverter) || can[0])?.[0] || null;
+}
+async function go(f, m, extra = {}) {               // to a frequency and a mode, whatever is being listened to
+  const k = selKind(), was = V.f; f = Math.round(f);
+  if (k === "own") {
+    const at = minFor(f);
+    if (!at) return toast(Object.keys(LOC).length ? `None of your receivers reaches ${mhz(f).join(".")} MHz` : "Your own receivers aren't answering");
+    if (["nfm", "nbfm"].includes(m)) m = "nfm"; else if (m === "am" && f > 30e6) return toast("Above 30 MHz your receiver has AM only on its own bands: see RECEIVER");
+    V.f = f; V.mode = m; dirty = true;
+    if (on() && L?.origin === at && tuned() && m !== "nfm") say({ freq: f, mode: m, hold: undefined }); else await listen(`${mhz(f).join(".")} MHz ${m.toUpperCase()}`, link("own", at, f, m));
+  } else {
+    if (k === "kiwi" && f > 30e6) return toast("A KiwiSDR stops at 30 MHz");
+    m = { nfm: k === "kiwi" ? "nbfm" : "nfm" }[m] || m;
+    if (k === "owrx" && on() && L?.st?.lo != null && (f < L.st.lo || f > L.st.hi)) return toast("That's outside the band this receiver is on. RECEIVER has its other bands");
+    V.f = f; V.mode = m; dirty = true;
+    if (on()) { const v = view(); if (k === "kiwi" && extra.zoom == null && (!v || v.hi - v.lo > 5e5)) extra = { zoom: 9, centre: f, ...extra }; say({ freq: f, mode: m, ...(k === "kiwi" && (extra.centre || !v || Math.abs(f - (v.lo + v.hi) / 2) > (v.hi - v.lo) * .4) ? { centre: extra.centre || f } : {}), ...(extra.zoom != null && k === "kiwi" ? { zoom: extra.zoom } : {}) }); }
+    else { wantKiwi = k === "kiwi" ? { zoom: 9, centre: extra.centre || f } : null; await listen(`${mhz(f).join(".")} MHz ${m.toUpperCase()} · ${rxName({ kind: k, origin: sel })}`, link(k, sel, f, m)); }
+  }
+  if (bandName(f) !== bandName(was)) clearRead();
+  face();
+}
+let wantKiwi = null;
+function tune(f) { if (V.lock) return; if (!on() || !L) { V.f = clamp(f, 1e5, 1766e6); return face(); } if (!tuned()) return; go(clamp(f, 1e5, 1766e6), V.mode); }
+function chanStep(n) { const c = chans(); if (!c.length || V.lock) return; let i = c.findIndex(x => x.freq === V.f); i = clamp((i < 0 ? 0 : i) + n, 0, c.length - 1); V.f = c[i].freq; dirty = true; say({ hold: c[i].freq }); face(); }
+
+// ---- the keys
+const awake = () => { if (on() && S?.speaker && !S.speaker.playing && !S.hear) api("/api/speaker", { pause: false }).then(state).catch(oops); };     // (a band pressed on a paused radio means "play it", as choosing a station does)
+const spotOf = (m, name) => SPOT[m]?.[name] ? SPOT[m][name] * 1000 : null;
+async function goBand(key) {
+  if (V.lock) return toast("The tuning is locked");
+  awake(); swapOut(); const k = selKind(), d = kind(), b = BANDS.find(x => x[0] === key);
+  if (key === "GEN") {
+    const i = GEN.findIndex(g => genAt(V.f) === g), g = GEN[(i + 1) % GEN.length], at = k === "own" && Object.keys(LOC).find(o => LOC[o].bands?.[g[0]]);
+    if (k === "own" && !at) return toast("None of your receivers has the broadcast bands"); await readOff(); V.si.am = g[0] === "mw" ? 2 : 1; return go(g[4] * 1000, "am", { centre: g[4] * 1000, zoom: 7 });
+  }
+  if (d === "digi") { const s = spotOf(reader(), b[1]); if (s) return go(s, "usb", { centre: s + 1500 }); }
+  if (d === "cw" && spotOf("cw", b[1])) return go(spotOf("cw", b[1]), "cw", { centre: spotOf("cw", b[1]) });
+  if (k === "own") {
+    const id = key.toLowerCase(), at = Object.keys(LOC).filter(o => LOC[o].bands?.[id]).sort((x, y) => !!LOC[y].st?.upconverter - !!LOC[x].st?.upconverter)[0];
+    if (at) { V.f = b[4] * 1000; V.mode = LOC[at].bands[id].mode || b[5]; dirty = true; clearRead(); await readOff(); return listen(LOC[at].bands[id].name, `${at}/audio?band=${id}`); }     // (where it was last there; a band of channels: all of them at once)
+  }
+  await readOff(); go(b[4] * 1000, b[5], { centre: (b[2] + b[3]) * 500, zoom: Math.floor(Math.log2(30000 / ((b[3] - b[2]) * 1.15))) });
+}
+async function setMode(m) {
+  if (V.lock) return toast("The tuning is locked");
+  if (m === "nfm" && selKind() === "own" && V.f < 28e6) return toast("FM isn't used down here: it's for 10 m, 2 m and 70 cm");
+  if (m !== "cw") await readOff(); else if (V.want) await readOn("cw"); else if (kind() === "digi") await readOff();
+  const b = bandAt(V.f);
+  if (L && on() && L.kind === "own" && !tuned() && m !== "nfm" && b) return go(b[4] * 1000, m);      // (from the FM channels to where sideband is)
+  if (m === "nfm" && selKind() === "own" && ["2M", "70CM"].includes(b?.[0])) return on() && !tuned() ? say({ hold: null }) : goBand(b[0]);
+  go(V.f, m);
+}
+async function digi(m) {
+  if (V.lock) return toast("The tuning is locked");
+  const name = bandName(V.f) || "20 m", hz = spotOf(m, name) || (bandName(V.f) ? null : spotOf(m, "20 m"));
+  if (!hz) return toast(`${NAME[m]} has no usual place on ${name}`);
+  awake(); swapOut(); if (await readOn(m)) { V.want = true; keep("decode", true); go(hz, "usb", { centre: hz + 1500 }); }
+}
+// the readers: one at a time (the radio sees to that)
+const PATH = m => m === "cw" ? "/api/rx/morse" : m === "ft8" || m === "ft4" || m === "wspr" ? "/api/rx/ft8" : "/api/rx/keyboard";
+async function readOn(m) { try { const b = m === "cw" ? { on: true } : { on: true, mode: m }; Object.assign(S, await api(PATH(m), b)); clearRead(); told = ""; return true; } catch (e) { oops(e); return false; } }
+async function readOff() { const m = reader(); if (!m) return; try { Object.assign(S, await api(PATH(m), { on: false })); clearRead(); } catch (e) { oops(e); } }
+let R = { since: 0, lines: [], st: null, m: null };
+function clearRead() { R = { since: R.since, lines: [], st: null, m: null }; show(); }
+async function readPoll() {
+  const m = reader(); if (!m || !on() || dec() === 0) return;
+  if (R.m !== m) R = { since: 0, lines: [], st: null, m };
+  const r = R, d = await api(`${PATH(m)}?since=${r.since}`); if (r !== R) return;
+  r.st = d; const hz = d.dial || V.f;
+  if (m === "cw") for (const o of d.overs) { r.since = Math.max(r.since, o.n); r.lines.push({ at: Date.now(), hz: V.f + (V.mode === "cw" ? o.pitch - PITCH[L?.kind || "own"] : 0), wpm: o.wpm, text: o.chars.map(c => c[0]).join("") }); }
+  else if (PATH(m) === "/api/rx/ft8") { for (const x of d.messages) { r.since = Math.max(r.since, x.n); r.lines.push(x); } r.lines.sort((a, b) => a.t - b.t || b.snr - a.snr); }
+  else for (const p of d.pieces) { r.since = Math.max(r.since, p.n); const had = r.lines.find(l => Math.abs(l.pitch - p.hz) < 25); if (had) { had.text = (had.text + p.text).slice(-700); had.at = Date.now(); had.pitch = p.hz; } else r.lines.push({ at: Date.now(), pitch: p.hz, hz: hz + p.hz, text: p.text }); }
+  r.lines = r.lines.slice(-200); show();
+}
+const hms = t => new Date(t).toISOString().slice(11, 19), cq = t => /^CQ\b/.test(t.trim());
+const DOTS = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----.", "/": "-..-.", "?": "..--..", "=": "-...-" };
+let shown = "", paned = "";
+function show() {                                   // the line at the foot of the screen, or (DECODE: more) the whole of it
+  const d = dec(), k = kind(), m = reader(), run = m === "psk31" || m === "rtty"; let a = "", b = "", left = true;
+  if (!on() || !L) [a, b] = ["OFF", ""];
+  else if (d === 0) { a = { usb: "USB", lsb: "LSB", am: "AM", cw: "CW" }[V.mode] || "FM"; const st = L.st, c = chans();
+    b = k === "cw" ? "press DECODE to read the Morse" : L.kind !== "own" ? esc(L.st?.name) : c.length ? (st.on_air ? esc(st.on_air.name) : st.hold ? `${esc(st.hold.name)}: staying here (FM: all the channels again)` : `listening to ${c.length} channels at once`) : esc(rxName(L)); }
+  else if (k === "cw") { a = "CW"; const t = R.lines.map(l => l.text.trim()).join("   ").slice(-60); left = !t; b = t ? [...t].map(c => `<span class="ch"><u>${DOTS[c] ? DOTS[c].replace(/\./g, "•").replace(/-/g, "–") : ""}</u>${c === " " ? "&nbsp;" : esc(c)}</span>`).join("") : R.st?.signals?.length ? "reading a signal…" : "listening for Morse…"; }
+  else if (run) { a = NAME[m]; const l = R.lines.reduce((x, y) => !x || y.at > x.at ? y : x, null); left = !l; b = l ? esc(l.text.replace(/\s+/g, " ").slice(-62)) : R.st?.signals?.length ? "reading a signal…" : "listening…"; }
+  else { a = NAME[m]; const last = R.lines.at(-1)?.t; b = last ? R.lines.filter(l => l.t === last).slice(0, 3).map(l => esc(l.text)).join("   |   ") : R.st?.last?.error ? esc(R.st.last.error) : "waiting for the end of the slot…"; }
+  const h = `<b>${a}</b><span class="run${left ? " left" : ""}">${b}</span>`; if (h !== shown) $("strip").innerHTML = shown = h;
+  const big = d === 2 && on(); $("pane").classList.toggle("show", big); $("tabs").classList.toggle("show", on() && k === "digi" && !V.over);
+  if (!big) { paned = ""; return; }
+  let p;
+  if (k === "cw") p = R.lines.slice(-14).map(l => `<div class="run"><span>${hms(l.at)}<br>${(l.hz / 1e6).toFixed(4)}<br>${Math.round(l.wpm || 0)} wpm</span><span>${esc(l.text)}</span></div>`).join("");
+  else if (run) p = [...R.lines].sort((x, y) => y.at - x.at).slice(0, 8).map(l => `<div class="run"><span>${(l.hz / 1e6).toFixed(4)}</span><span>${esc(l.text.replace(/[\r\n]+/g, " ").slice(-260))}</span></div>`).join("");
+  else p = R.lines.slice(-60).map(l => `<div class="ln${cq(l.text) ? " cq" : ""}${l.me ? " me" : ""}"><span>${hms(l.t * 1000)}</span><span>${l.snr > 0 ? "+" : ""}${Math.round(l.snr)} dB</span><span>${Math.round(l.hz)} Hz</span><span>${esc(l.text)}</span><span>${l.km != null ? l.km.toLocaleString("en-GB") + " km" : ""}</span></div>`).join("");
+  p = `<div id="feed" style="position:absolute;inset:42px 4px 6px 12px;overflow:auto;padding-right:10px">${p || "Listening…"}</div><button class="b less" id="less">Show the waterfall</button>`;
+  if (p === paned) return; const f = $("feed"), low = !f || f.scrollTop + f.clientHeight > f.scrollHeight - 30; $("pane").innerHTML = paned = p; if (low && !run) $("feed").scrollTop = 1e6; $("less").onclick = () => { V.big = false; face(); };
+}
+
+// ---- the scope and the waterfall: rows as they came (each with what it covers), so a turn of the knob moves them all
+let rows = [], floor = null, dirty = true, avg = null, avgFor = "";
+const ZOOM = [20e3, 50e3, 100e3, 200e3];
+function view() {                                   // what the screen covers: round the frequency, inside what the receiver sees
+  const r = rows[0]; if (!r) return null;
+  const c = chans(); if (c.length) { const f = c.map(x => x.freq), a = Math.min(...f), b = Math.max(...f), pad = Math.max(25e3, (b - a) * .04); return { lo: a - pad, hi: b + pad }; }
+  if (L.kind === "kiwi") return { lo: r.lo, hi: r.hi };
+  const all = r.hi - r.lo, span = L.kind === "owrx" && V.zoom === 4 ? all : Math.min(ZOOM[Math.min(V.zoom, 3)], all), mid = clamp(V.f, r.lo + span / 2, r.hi - span / 2); return { lo: mid - span / 2, hi: mid + span / 2 };
+}
+function cols(r, v, out) {                          // a row across the screen: the strongest in each column, or between two bins
+  const n = r.db.length, per = (r.hi - r.lo) / n, k = (v.hi - v.lo) / W / per, o = (v.lo - r.lo) / per;
+  for (let x = 0; x < W; x++) { const a = o + x * k; if (a < 0 || a >= n - 1) { out[x] = NaN; continue; }
+    if (k > 1) { let m = -1e9; for (let i = a | 0, e = Math.min(n - 1, a + k); i <= e; i++) if (r.db[i] > m) m = r.db[i]; out[x] = m; } else { const i = a | 0, u = a - i; out[x] = r.db[i] * (1 - u) + r.db[i + 1] * u; } }
+  return out;
+}
+// dark to bright all the way, so it reads by brightness alone
+const PAL = (() => { const st = [[0, 4, 10, 24], [.25, 20, 54, 112], [.5, 52, 126, 158], [.72, 120, 170, 150], [.88, 226, 218, 140], [1, 255, 253, 240]], o = []; for (let i = 0; i < 256; i++) { const v = i / 255, k = Math.max(1, st.findIndex(s => s[0] >= v)), a = st[k - 1], b = st[k], u = (v - a[0]) / (b[0] - a[0]); o.push([1, 2, 3].map(j => a[j] + (b[j] - a[j]) * u)); } return o; })();
+const fall = $("fall"), fx = fall.getContext("2d"), sc = $("scope"); sc.width = W * 2; sc.height = 332; const g = sc.getContext("2d"), buf = new Float32Array(W), im = fx.createImageData(W, H);
+function took(list) {                               // new rows from the receiver
+  for (const r of list) { rows.unshift(r); const s = Float32Array.from(r.db).sort()[r.db.length * .3 | 0]; floor = floor == null || Math.abs(s - floor) > 15 ? s : floor + (s - floor) * .1;
+    const v = view(); if (v) { const key = `${v.lo | 0},${v.hi | 0}`; cols(r, v, buf); if (!avg || avgFor !== key) { avg = Float32Array.from(buf); avgFor = key; } else for (let x = 0; x < W; x++) avg[x] = Number.isNaN(buf[x]) ? NaN : Number.isNaN(avg[x]) ? buf[x] : avg[x] + (buf[x] - avg[x]) * (buf[x] > avg[x] ? .6 : .3); } }
+  rows.length = Math.min(rows.length, Math.ceil(H / LINE)); if (list.length) { L.got = Date.now(); waiting = 0; dirty = true; }
+}
+function paint() {
+  dirty = false; const v = rows.length && L ? view() : null, d = im.data; d.fill(0); for (let i = 0; i < d.length; i += 4) { d[i] = 4; d[i + 1] = 10; d[i + 2] = 24; d[i + 3] = 255; }
+  g.setTransform(2, 0, 0, 2, 0, 0); g.fillStyle = "#0c1c2b"; g.fillRect(0, 0, W, 166);
+  $("pass").style.display = $("mid").style.display = v ? "" : "none";
+  if (!v) { fx.putImageData(im, 0, 0); return; }
+  const lift = (V.scl - 50) * .4, lo = floor - 2 - lift;
+  rows.forEach((r, y) => { cols(r, v, buf); for (let x = 0; x < W; x++) { if (Number.isNaN(buf[x])) continue; const c = PAL[clamp((buf[x] - lo) / 36 * 255 | 0, 0, 255)]; for (let k = 0; k < LINE; k++) { const o = ((y * LINE + k) * W + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; } } }); fx.putImageData(im, 0, 0);
+  const key = `${v.lo | 0},${v.hi | 0}`; if (avgFor !== key) { avg = Float32Array.from(cols(rows[0], v, buf)); for (const r of rows.slice(1, 4)) { cols(r, v, buf); for (let x = 0; x < W; x++) avg[x] = (avg[x] * 3 + buf[x]) / 4; } avgFor = key; }
+  const Y = q => 138 - clamp((q - floor + 6) / 66, 0, 1) * 130, span = v.hi - v.lo, X = f => (f - v.lo) / span * W; g.font = "600 13px sans-serif"; g.lineWidth = 1; g.strokeStyle = "#35506a"; g.fillStyle = "#b9c9d4";
+  for (const q of [0, 20, 40]) { const y = Y(floor + q); g.beginPath(); g.moveTo(34, y); g.lineTo(W, y); g.stroke(); g.textAlign = "right"; g.fillText(q ? "+" + q : "0", 30, y + 4); }
+  const st = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].map(q => q * 1000).find(q => q / span * W > 88) || 1e7; g.textAlign = "center";
+  for (let f = Math.ceil(v.lo / st) * st; f < v.hi; f += st) { const x = X(f); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 144); g.stroke(); if (x > 32 && x < W - 32) g.fillText((f / 1e6).toFixed(3), x, 160); }
+  const run = () => { let go = false; for (let x = 0; x < W; x++) if (!Number.isNaN(avg[x])) { go ? g.lineTo(x, Y(avg[x])) : g.moveTo(x, Y(avg[x])); go = true; } };
+  g.beginPath(); g.moveTo(0, 138); for (let x = 0; x < W; x++) g.lineTo(x, Number.isNaN(avg[x]) ? 138 : Y(avg[x])); g.lineTo(W, 138); g.closePath(); const c = g.createLinearGradient(0, 20, 0, 138); c.addColorStop(0, "#fff6cfcc"); c.addColorStop(.6, "#4f9bb8a0"); c.addColorStop(1, "#1d4c7a60"); g.fillStyle = c; g.fill(); g.beginPath(); run(); g.strokeStyle = "#f3f2d8"; g.lineWidth = 1.3; g.stroke(); g.strokeStyle = "#9fb4c3"; g.beginPath(); g.moveTo(0, 144); g.lineTo(W, 144); g.stroke();
+  const p = passNow(), a = clamp(X(V.f + p[0]), 0, W), b = clamp(X(V.f + p[1]), 0, W); $("mid").style.left = X(V.f) + "px"; $("pass").style.left = a + "px"; $("pass").style.width = Math.max(2, b - a) + "px";
+}
+const passNow = () => { const c = chans(); if (c.length > 1) { const s = c[1].freq - c[0].freq; return [-s / 2, s / 2]; } return PASS[V.mode] || [-2700, 2700]; };
+// the S-meter: a KiwiSDR says what it hears in dBm; the others don't, so theirs is how far the signal stands above the noise (6 dB an S point)
+const MX = v => { const a = (-150 + v * 120) * Math.PI / 180; return [125 + 128 * Math.cos(a), 150 + 128 * Math.sin(a)]; }, arc = (a, b) => { const p = MX(a), q = MX(b); return `M${p[0]} ${p[1]}A128 128 0 0 1 ${q[0]} ${q[1]}`; };
+{ let h = '<rect x="1" y="1" width="248" height="84" rx="8" fill="#0a1722" stroke="#6c8798" stroke-width="2"/>'; h += `<g transform="translate(0,12)"><path d="${arc(.08, .62)}" stroke="#34495a" stroke-width="8" fill="none"/><path d="${arc(.62, .92)}" stroke="#5d6f7c" stroke-width="8" fill="none"/><path id="mb" stroke="#e9f3f8" stroke-width="8" fill="none"/>`; for (const [v, l] of [[.08, "1"], [.215, "3"], [.35, "5"], [.485, "7"], [.62, "9"], [.77, "+20"], [.92, "+40"]]) { const p = MX(v), dx = p[0] - 125, dy = p[1] - 150; h += `<text x="${125 + dx * 1.1}" y="${150 + dy * 1.1 + 3}" fill="#dbe5eb" font-size="13" font-weight="700" text-anchor="middle">${l}</text>`; } h += '<text id="mt" x="125" y="62" fill="#fff" font-size="19" font-weight="700" text-anchor="middle"></text></g>'; $("meter").innerHTML = h; }
+let sm = 0;
+function meter() {
+  let u = null; const v = rows.length && L && on() ? view() : null;
+  if (v) { if (L.kind === "kiwi" && L.st?.dbm != null) u = 9 + (L.st.dbm + 73) / 6; else if (avg) { const p = passNow(), X = f => (f - v.lo) / (v.hi - v.lo) * W; let m = -1e9; for (let x = clamp(X(V.f + p[0]) | 0, 0, W - 1), e = clamp(Math.ceil(X(V.f + p[1])), x, W - 1); x <= e; x++) if (avg[x] > m) m = avg[x]; u = (m - floor) / 6; } }
+  sm += ((u ?? 0) - sm) * ((u ?? 0) > sm ? .5 : .1); const a = sm <= 9 ? .08 + .0675 * (clamp(sm, 1, 9) - 1) : .62 + clamp((sm - 9) * 6 / 20 * .15, 0, .31), over = Math.round((sm - 9) * 6 / 5) * 5;
+  $("mb").setAttribute("d", arc(.08, Math.max(.081, a))); $("mt").textContent = u == null ? "--" : sm <= 9 || over < 5 ? "S" + clamp(Math.round(sm), 0, 9) : "S9 +" + over;
+}
+
+// ---- asking round: the radio's state, then whichever receiver it's playing
+function attach() { const p = playing(); if (!p) { L = null; rows = []; floor = null; } else if (!L || L.origin !== p.origin) { L = { ...p, st: null, bands: LOC[p.origin]?.bands || null, since: 0, n: 0, got: 0 }; rows = []; floor = null; avg = null; } }
+let first = true;
+async function state() {
+  const s = await api("/api/status"); gone = 0; S = s; attach();
+  if (first) { first = false; const p = playing(); if (p) sel = p.kind === "own" ? "mine" : p.origin; else if (sel !== "mine" && !webAll().some(w => w.origin === sel)) sel = mineAll().length ? "mine" : webAll()[0]?.origin || "mine"; V.big = !!keep("big"); }
+  hearSync(); face();
+}
+async function mine() { for (const o of mineAll()) { try { const [bands, st] = [await own(o, "/bands"), await own(o, "/status")]; LOC[o] = { bands, st }; if (L?.origin === o) L.bands = bands; } catch { if (LOC[o]) LOC[o].st = null; else LOC[o] = { bands: null, st: null, off: true }; } } if (V.over === "recv") panel(); }
+const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+const AS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767], AI = [-1, -1, -1, -1, 2, 4, 6, 8];
+function adpcm(raw) { const out = new Int16Array(raw.length * 2); let idx = 0, p = 0, i = 0; for (const b of raw) for (const n of [b & 15, b >> 4]) { const s = AS[idx]; let d = s >> 3; if (n & 1) d += s >> 2; if (n & 2) d += s >> 1; if (n & 4) d += s; p = clamp(n & 8 ? p - d : p + d, -32768, 32767); idx = clamp(idx + AI[n & 7], 0, 88); out[i++] = p; } return out.subarray(10); }
+async function poll() {
+  const l = L; if (!l || !on()) return; const n = l.n++;
+  if (l.kind === "own") {
+    if (!l.bands || n % 150 === 149) l.bands = await own(l.origin, "/bands");
+    if (n % 3 === 0 || !l.st) { const st = await own(l.origin, "/status"); if (l !== L) return; l.st = st; if (ask && st.receiving) { V.mine = Date.now() + 2500; pump(); } }
+    const d = await own(l.origin, `/spectrum?since=${l.since}`); if (l !== L) return; if (d.n < l.since) l.since = 0;
+    if (d.running) { const cut = tuned() ? .45 : .5, list = []; for (const [k, b] of d.rows) { l.since = k; const raw = bytes(b), a = Math.round(raw.length * (.5 - cut)), e = raw.length - a; list.push({ lo: d.centre - d.rate * cut, hi: d.centre + d.rate * cut, db: Float32Array.from(raw.subarray(a, e), v => v / d.per_db + d.zero_db) }); } took(list); }
+    const r = l.st?.receiving; if (r && Date.now() > V.mine) { const c = chans(), f = r.freq || l.st.hold?.freq || l.st.on_air?.freq || (c.some(x => x.freq === V.f) ? V.f : c[0]?.freq); if (f && (f !== V.f || r.mode !== V.mode)) { V.f = f; V.mode = r.mode || l.bands?.[r.band]?.mode || "nfm"; dirty = true; face(); } }
+  } else {
+    const d = await api(`/api/rx?since=${l.since}`); if (l !== L) return; l.st = d; if (!d.on || d.base !== l.origin) return; if (d.n < l.since) l.since = 0;
+    if (!d.ended && (wantKiwi || ask)) { const w = l.kind === "kiwi" ? wantKiwi : null; wantKiwi = null; say({ ...w, ...ask }); }
+    if (d.lo != null) took(d.rows.map(([k, b]) => { l.since = k; const raw = bytes(b); return { lo: d.lo, hi: d.hi, db: l.kind === "kiwi" ? Float32Array.from(raw, v => v - 255) : d.codec === "none" ? new Float32Array(raw.buffer, 0, raw.length >> 2) : Float32Array.from(adpcm(raw), v => v / 100) }; }));
+    if (d.freq && Date.now() > V.mine && (d.freq !== V.f || d.mode !== V.mode)) { V.f = d.freq; V.mode = d.mode; dirty = true; face(); }
+  }
+}
+let told = "";                                      // the radio told where it's tuned: every reader's list of who's heard goes by it
+function where() { if (!on() || !L || !tuned() || Date.now() < V.mine - 1500) return; const w = { band: bandName(V.f), dial: Math.round(V.f), sideband: V.mode, centre: V.mode === "cw" ? PITCH[L.kind] : 0, own: L.kind === "own" }, s = JSON.stringify(w); if (s !== told) { told = s; api("/api/rx/where", w).catch(() => { told = ""; }); } }
+const every = (ms, job) => { const run = async () => { if (!document.hidden || hearing) try { await job(); } catch (e) { if (e instanceof TypeError || locked) gone ||= Date.now(); } setTimeout(run, ms); }; run(); };
+
+// ---- what the panel shows
+const mhz = f => { const s = String(Math.round(f / 10)).padStart(6, "0"); return [s.slice(0, -5), s.slice(-5, -2), s.slice(-2)]; }, hzs = h => h >= 1000 ? h / 1000 + " kHz" : h + " Hz";
+let ang = 0;
+function face() {
+  const p = mhz(V.f); let n = p.join("").length, h = ""; p.forEach((q, j) => { if (j) h += "."; for (const c of q) { n--; h += `<i data-w="${10 ** (n + 1)}">${c}</i>`; } }); h += "<small>MHz</small>"; if ($("freq").dataset.h !== h) { $("freq").innerHTML = h; $("freq").dataset.h = h; } $("freq").style.fontSize = p[0].length > 2 ? "47px" : "54px"; $("other").textContent = mhz(V.other).join(".");
+  const b = bandAt(V.f), ge = !b && genAt(V.f), k = kind(), d = dec(), m = reader(), o = on(), word = { usb: "USB", lsb: "LSB", am: "AM", cw: "CW", wfm: "WFM" }[V.mode] || "FM", fm = word === "FM", ch = o && !!chans().length, ps = passNow();
+  $("cMode").textContent = k === "digi" ? NAME[m] : word; $("cBand").textContent = b?.[0] || ge?.[1] || "--"; $("cFilt").textContent = hzs(k === "cw" ? 400 : ps[1] - ps[0]); $("cStep").textContent = ch ? "channel" : "± " + hzs(step()); $("cRx").textContent = V.f > 30e6 ? "VHF" : "HF";
+  $("sDec").textContent = ["off", "1 line", "more"][d]; $("dec").classList.toggle("on", d > 0); const nr = { off: "off", light: "1", strong: "2", rig: "3" }[S?.nr] || "off"; $("sNr").textContent = nr; $("nr").classList.toggle("on", nr !== "off"); $("sStp").textContent = ch ? "channel" : hzs(step()); const v = rows.length && L ? view() : null; $("sZm").textContent = v ? Math.round((v.hi - v.lo) / 1000) + " kHz" : "--"; $("lock").classList.toggle("on", V.lock);
+  for (const e of document.querySelectorAll("[data-b]")) { e.classList.toggle("on", o && (e.dataset.b === b?.[0] || (e.dataset.b === "GEN" && !!ge))); }
+  for (const e of document.querySelectorAll("[data-m]")) e.classList.toggle("on", o && (e.dataset.m === "digi" ? k === "digi" : k !== "digi" && (e.dataset.m === V.mode || (e.dataset.m === "ssb" && ["usb", "lsb"].includes(V.mode)) || (e.dataset.m === "nfm" && fm)))); $("mDig").textContent = k === "digi" ? NAME[m] : ""; $("mSsb").textContent = o && k === "voice" && ["usb", "lsb"].includes(V.mode) ? word : "";
+  for (const e of document.querySelectorAll("[data-d]")) { e.classList.toggle("on", e.dataset.d === m); e.disabled = !spotOf(e.dataset.d, bandName(V.f)); }
+  const vol = V.vol ?? S?.speaker?.volume ?? 0; $("vol").firstChild.style.transform = `rotate(${-140 + vol * 2.8}deg)`; $("vVol").textContent = vol + " %"; $("scl").firstChild.style.transform = `rotate(${-140 + V.scl * 2.8}deg)`; $("vScl").textContent = V.scl === 50 ? "normal" : V.scl > 50 ? "brighter" : "darker"; $("vfo").firstChild.style.transform = `rotate(${ang}deg)`;
+  $("jack").classList.toggle("on", hearing); $("snd").textContent = "SOUND: " + (hearing ? "THIS DEVICE" : "THE RADIO"); const busy = o && S?.source?.busy, paused = S?.speaker && !S.speaker.playing;
+  $("lRx").classList.toggle("on", o && !busy && !paused && !!rows.length); $("lBusy").classList.toggle("on", !!busy); $("rxName").textContent = sel === "mine" ? (o ? rxName(L || playing()) : "MY RECEIVERS") : rxName({ kind: selKind(), origin: sel }); $("sRcv").textContent = sel === "mine" ? "mine" : "web";
+  message(busy, paused); show();
+}
+let said = "";
+function message(busy, paused) {
+  let h = "";
+  if (locked) h = '<h2>The radio wants its password</h2>Sign in on <a style="color:#fff" href="/desktop">its desktop</a>, then come back here.';
+  else if (gone && Date.now() - gone > 4000) h = "<h2>The radio isn't answering</h2>This carries on by itself when it's back.";
+  else if (!S) h = "<h2>One moment…</h2>";
+  else if (!mineAll().length && !webAll().length) h = "<h2>No receiver yet</h2>Press RECEIVER to find one on the internet.";
+  else if (!on()) h = `<h2>${playing() ? "The radio is on another receiver" : S.source?.name ? `The radio is playing ${esc(S.source.name)}` : "The radio is playing its own programmes"}</h2>Press a band to listen to ${sel === "mine" ? "your receivers" : esc(rxName({ kind: selKind(), origin: sel }))} instead.`;
+  else if (busy) h = `<h2>The receiver is busy</h2>${esc(busy)}<br>It starts by itself when it's free.`;
+  else if (paused && !hearing) h = '<h2>The radio is paused</h2><button class="b" id="unpause">Play</button>';
+  else if (S.source?.trouble) h = `<h2>It isn't playing yet</h2>The radio says: ${esc(S.source.trouble)}.<br>It keeps trying. RECEIVER chooses another.`;
+  else if (L?.kind !== "own" && L?.st?.ended) h = `<h2>This receiver has stopped</h2>${esc(L.st.ended)}`;
+  else if (V.mode === "wfm") h = "<h2>A broadcast station</h2>There's no scope for these. Press a band to go back to the amateur bands.";
+  else if (!rows.length) h = Date.now() < waiting ? "<h2>Tuning…</h2>About ten seconds." : `<h2>Nothing from the receiver yet</h2>${esc(S.source_error || L?.st?.error || "")}`;
+  if (h !== said) { said = h; $("msg").innerHTML = h ? `<div>${h}</div>` : ""; const u = $("unpause"); if (u) u.onclick = () => api("/api/speaker", { pause: false }).then(state).catch(oops); } $("msg").classList.toggle("show", !!h);
+}
+function swapOut() { V.other = V.f; V.oMode = V.mode; }
+
+// ---- RECEIVER: which one; LOG: who's been heard
+let found = null, info = {}, recvHad = "";
+async function choose(id) {
+  const was = on(), f = V.f, m = V.mode; if (id === sel) { V.over = ""; return panel(); }
+  sel = id; keep("sel", id); V.over = ""; panel(); face(); if (!was || !L) return;
+  const k = selKind();                              // (listening: straight to the same place on the other one, to compare them)
+  if (k === "owrx" && !(info[id] ||= await api(`/api/receivers/info?url=${encodeURIComponent(id)}`).catch(() => ({}))).bands?.some(b => Math.abs(f - b.centre) < b.width / 2)) { V.over = "recv"; return panel(); }
+  go(k === "kiwi" && f > 30e6 ? 7100000 : f, k === "own" && m === "nbfm" ? "nfm" : k === "kiwi" && f > 30e6 ? "lsb" : m, { centre: f });
+}
+async function panel() {
+  for (const k of ["recv", "log"]) $(k).classList.toggle("show", V.over === k); $("rcv").classList.toggle("on", V.over === "recv"); $("mem").classList.toggle("on", V.over === "log"); show();
+  if (V.over === "log") { try { const d = await api("/api/rx/heard"); $("log").innerHTML = `<h2>Heard since the radio started</h2><table><tr><th>UTC<th>Call<th>Band<th>Mode<th>Where<th>Times</tr>${d.heard.slice(0, 60).map(h => `<tr><td>${hms(h.last * 1000).slice(0, 5)}<td><b>${esc(h.call)}</b><td>${esc(h.band)}<td>${esc(h.mode).toUpperCase()}<td>${esc(h.grid || "")}${h.km != null ? ` ${h.km.toLocaleString("en-GB")} km` : ""}<td>${h.count}</tr>`).join("") || '<tr><td colspan="6">Nobody yet: press DIGI, or CW with DECODE on.</tr>'}</table>`; } catch (e) { oops(e); } return; }
+  if (V.over !== "recv") return;
+  const old = $("find"), q = old?.value || "", focus = document.activeElement === old && old, webs = webAll(), B = (id, t, c = "") => `<button class="b ${c}" data-go="${esc(id)}">${esc(t)}</button>`, k = selKind();
+  let more = "";
+  if (sel === "mine") for (const [o, l] of Object.entries(LOC)) { more += `<p><b>${esc(rxName({ kind: "own", origin: o }))}</b>${l.st ? "" : ": not answering"}</p>`; for (const [id, b] of Object.entries(l.bands || {})) if (!b.dab && b.mode !== "wfm" && !BANDS.some(x => x[0].toLowerCase() === id) && !GEN.some(x => x[0] === id)) more += `<button class="b" data-own="${esc(o)}" data-band="${esc(id)}">${esc(b.name)}</button>`; }
+  else if (k === "owrx") { const list = on() && L?.st?.bands?.length ? L.st.bands.map(b => [b.id, b.name, b.id === L.st.band]) : (info[sel]?.bands || []).map(b => [`c${b.centre}`, b.name, false]); more = "<p>This receiver's bands, as its owner has set them up. Changing one moves everybody listening to it.</p>" + list.map(b => `<button class="b${b[2] ? " on" : ""}" data-prof="${esc(b[0])}">${esc(b[1])}</button>`).join(""); if (!list.length && !info[sel]) { info[sel] = await api(`/api/receivers/info?url=${encodeURIComponent(sel)}`).catch(() => ({})); return panel(); } }
+  else more = "<p>A KiwiSDR covers everything up to 30 MHz: use the band buttons.</p>";
+  const html = `<div class="cols"><div><h2>Listen on</h2>${mineAll().length ? B("mine", "My receivers", sel === "mine" ? "on" : "") : ""}${webs.map(w => B(w.origin, w.name, sel === w.origin ? "on" : "")).join("")}${more}${on() ? `<p><button class="b" id="back">${prev?.url ? `Back to ${esc(prev.name)}` : "Back to the radio's own programmes"}</button></p>` : ""}</div>
+    <div><h2>Find one on the internet</h2><input id="find" placeholder="a place, a country, a name" ><div id="hits" style="margin-top:10px">${found === null ? "" : found.length ? found.slice(0, 8).map((r, i) => `<button class="b" data-hit="${i}" style="display:block;height:auto;padding:5px 12px;text-align:left;width:100%">${esc(short(r.name) || host(r.url))}<br><small style="font-weight:500">${esc(r.place || "")} · ${r.kind === "kiwi" ? "KiwiSDR, short wave" : "OpenWebRX"}</small></button>`).join("") : "None with those words."}</div></div></div>`;
+  if (html === recvHad && $("recv").firstChild) return; $("recv").innerHTML = recvHad = html;      // (left alone unless it has changed: a key redrawn under the finger isn't pressed)
+  const f = $("find"); f.value = q; if (focus) { f.focus(); f.setSelectionRange(q.length, q.length); } f.onkeydown = e => e.stopPropagation(); let t = 0; f.oninput = () => { clearTimeout(t); t = setTimeout(async () => { const w = f.value.trim(); try { found = w.length < 2 ? null : (await api(`/api/receivers/search?q=${encodeURIComponent(w)}`)).results; panel(); } catch (e) { oops(e); } }, 400); };
+  for (const e of $("recv").querySelectorAll("[data-go]")) e.onclick = () => choose(e.dataset.go);
+  for (const e of $("recv").querySelectorAll("[data-hit]")) e.onclick = () => { const r = found[e.dataset.hit], had = (keep("found") || []).filter(x => x.origin !== r.url); keep("found", [{ kind: r.kind, origin: r.url, name: short(r.name) || host(r.url) }, ...had].slice(0, 6)); choose(r.url); };
+  for (const e of $("recv").querySelectorAll("[data-own]")) e.onclick = async () => { const b = LOC[e.dataset.own].bands[e.dataset.band]; V.over = ""; panel(); await readOff(); listen(b.name, `${e.dataset.own}/audio?band=${e.dataset.band}`); };
+  for (const e of $("recv").querySelectorAll("[data-prof]")) e.onclick = () => { const id = e.dataset.prof; V.over = ""; panel(); if (on() && !/^c\d+$/.test(id)) { rows = []; return say({ profile: id }); } const b = info[sel].bands.find(x => `c${x.centre}` === id); go(Math.round((b.centre + b.width / 8) / 12500) * 12500, /air/i.test(b.name) ? "am" : b.centre < 10e6 ? "lsb" : b.centre < 30e6 ? "usb" : "nfm"); };
+  const bk = $("back"); if (bk) bk.onclick = async () => { V.over = ""; panel(); try { await readOff(); await (prev?.url ? api("/api/radio/play", prev) : api("/api/radio/stop", {})); await state(); } catch (e) { oops(e); } };
+}
+
+// ---- PHONES: the sound here instead of from the radio (as the desktop's Listen here)
+let hearing = false, since = 0; const au = $("here"), hush = () => { au.pause(); au.removeAttribute("src"); au.load(); };
+async function phones() {
+  try {
+    if (hearing) { hearing = false; hush(); await api("/api/hear", { here: false }); }
+    else { await api("/api/hear", { here: true }); try { au.src = "/stream"; await au.play(); } catch { hush(); await api("/api/hear", { here: false }).catch(() => {}); throw new Error("this browser wouldn't play it"); } await api("/api/hear", { here: "quiet" }); hearing = true; since = Date.now(); toast("The sound is on this device now. Press PHONES again to go back to the radio."); }
+  } catch (e) { oops(e); } face();
+}
+function hearSync() { if (!hearing || Date.now() - since < 4000) return; if (!S.hear) { hearing = false; hush(); toast("The sound is back on the radio."); } else if (S.hear_held) { if (au.getAttribute("src")) hush(); } else if (!au.getAttribute("src") || au.ended || au.error) { au.src = "/stream"; au.play().catch(() => {}); } }
+setInterval(() => { if (hearing) api("/api/hear", { here: true }).catch(() => {}); }, 5000);
+addEventListener("pagehide", () => { if (hearing) fetch("/api/hear", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ here: false }) }).catch(() => {}); });
+
+// ---- the controls
+[...BANDS.map(b => b[0]), "GEN"].forEach((b, i) => { const e = document.createElement("button"); e.className = "k"; e.dataset.b = b; e.textContent = b; e.style.cssText = `left:${1090 + i % 3 * 92}px;top:${110 + Math.floor(i / 3) * 55}px;width:80px;height:44px`; if (b === "GEN") e.title = "The broadcast bands, one after another"; e.onclick = () => goBand(b); $("bands").append(e); });
+[["cw", "CW"], ["ssb", "SSB"], ["am", "AM"], ["nfm", "FM"], ["digi", "DIGI"]].forEach(([m, l], i) => { const e = document.createElement("button"); e.className = "k"; e.dataset.m = m; e.innerHTML = l + (m === "digi" ? '<small id="mDig"></small>' : m === "ssb" ? '<small id="mSsb"></small>' : ""); e.style.cssText = `left:${1090 + i * 92}px;top:690px;width:82px;height:52px`; e.onclick = () => { if (m === "ssb") return setMode(kind() === "voice" && V.mode === "usb" ? "lsb" : kind() === "voice" && V.mode === "lsb" ? "usb" : V.f < 10e6 && bandAt(V.f)?.[0] !== "60M" ? "lsb" : "usb"); if (m !== "digi") return setMode(m); const av = KINDS.filter(k => spotOf(k, bandName(V.f) || "20 m")), r = reader(); if (!av.length) return toast("There's no usual place for those on this band"); digi(kind() === "digi" ? av[(av.indexOf(r) + 1) % av.length] : av.includes(keep("digi")) ? keep("digi") : av[0]); }; $("modes").append(e); });
+for (const m of KINDS) { const e = document.createElement("button"); e.dataset.d = m; e.textContent = NAME[m]; e.onclick = () => { keep("digi", m); digi(m); }; $("tabs").append(e); }
+$("dec").onclick = async () => { const d = dec(), k = kind(); if (!on()) return toast("Press a band first"); if (d === 0) { if (k !== "cw") return toast("Speech has nothing to decode: press CW or DIGI"); V.want = true; V.big = false; await readOn("cw"); } else if (d === 1) V.big = true; else { V.big = false; V.want = k !== "cw"; await readOff(); } keep("decode", V.want); keep("big", V.big); face(); };
+$("nr").onclick = async () => { const L4 = ["off", "light", "strong", "rig"], to = L4[(L4.indexOf(S?.nr || "off") + 1) % 4]; try { S.nr = (await api("/api/rx/nr", { level: to })).nr; toast({ off: "Noise reduction off", light: "Noise reduction 1: the hiss under a voice turned down a little", strong: "Noise reduction 2: the hiss turned down hard", rig: "Noise reduction 3, as a rig does it: whistles taken out too. For speech, not music" }[S.nr] + (S.nr === "off" ? "." : ". It takes a few seconds to learn the noise.")); face(); } catch (e) { oops(e); } };
+$("stp").onclick = () => { V.si[kind()]++; face(); };
+let kz = 9; $("zm").onclick = () => { if (!on() || !rows.length || chans().length) return; if (L.kind === "kiwi") { kz = kz <= 6 ? 10 : kz - 1; say({ zoom: kz, centre: V.f }); } else V.zoom = (V.zoom + 1) % (L.kind === "owrx" ? 5 : 4); dirty = true; face(); };
+$("swp").onclick = $("other").onclick = () => { if (V.lock) return; const f = V.other, m = V.oMode; swapOut(); go(f, m, { centre: f }); };
+$("lock").onclick = () => { V.lock = !V.lock; face(); }; $("rcv").onclick = () => { V.over = V.over === "recv" ? "" : "recv"; panel(); if (V.over) mine(); }; $("mem").onclick = () => { V.over = V.over === "log" ? "" : "log"; panel(); }; $("strip").onclick = () => { if (dec()) { V.big = true; keep("big", true); face(); } };
+$("jack").onclick = phones; $("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("freq").addEventListener("wheel", e => { e.preventDefault(); const w = +e.target.dataset?.w; if (w) tune(V.f - Math.sign(e.deltaY) * w); }, { passive: false });
+function knob(el, turn) { let a = null; const at = e => { const r = el.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; }; el.onpointerdown = e => { el.setPointerCapture(e.pointerId); a = at(e); }; el.onpointermove = e => { if (a === null) return; const b = at(e), d = ((b - a + 540) % 360) - 180; a = b; turn(d); }; el.onpointerup = el.onpointercancel = () => a = null; el.addEventListener("wheel", e => { e.preventDefault(); turn(-Math.sign(e.deltaY) * 6); }, { passive: false }); el.onkeydown = e => { const d = { ArrowUp: 6, ArrowRight: 6, ArrowDown: -6, ArrowLeft: -6, PageUp: 60, PageDown: -60 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); turn(d); } }; }
+let rest = 0;
+function turned(n) { if (on() && chans().length) return chanStep(n); const s = step(), f = V.mode === "am" && s === 9000 ? 531000 : 0; tune((n > 0 ? Math.floor((V.f - f) / s + 1e-6) : Math.ceil((V.f - f) / s - 1e-6)) * s + n * s + f); }
+knob($("vfo"), d => { if (V.lock) return; ang += d; rest += d * (Math.abs(d) > 14 ? 3 : 1); const per = on() && chans().length ? 24 : 6, n = Math.abs(d) === 6 && per === 24 ? Math.sign(d) : Math.trunc(rest / per); rest = Math.abs(d) === 6 && per === 24 ? 0 : rest - n * per; if (n) turned(n); else face(); });
+let restV = 0, volT = 0; knob($("vol"), d => { restV += d / 2.8; const n = Math.trunc(restV); restV -= n; if (!n || !S?.speaker) return; V.vol = clamp((V.vol ?? S.speaker.volume) + n, 0, 100); face(); clearTimeout(volT); volT = setTimeout(async () => { try { S.speaker.volume = (await api("/api/speaker", { volume: V.vol })).volume ?? V.vol; } catch (e) { oops(e); } V.vol = undefined; face(); }, 150); });
+let restS = 0; knob($("scl"), d => { restS += d / 2.8; const n = Math.trunc(restS); restS -= n; V.scl = clamp(V.scl + n, 0, 100); keep("scl", V.scl); dirty = true; face(); });
+addEventListener("keydown", e => { if (/INPUT/.test(e.target.tagName)) return; const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (V.lock) return; ang += d * 6; if (chans().length) chanStep(d); else tune(V.f + d * step() * (e.shiftKey ? 10 : 1)); } if (e.key === "Escape") { V.over = ""; panel(); } });
+for (const el of [sc, fall]) {
+  let x0 = null, f0 = 0, per = 0, moved = false; const sx = e => { const r = el.getBoundingClientRect(); return (e.clientX - r.left) / r.width * W; }; el.style.touchAction = "none";
+  el.onpointerdown = e => { const v = rows.length && on() ? view() : null; if (!v) return; el.setPointerCapture(e.pointerId); x0 = sx(e); f0 = V.f; per = (v.hi - v.lo) / W; moved = false; };
+  el.onpointermove = e => { if (x0 === null || !tuned()) return; const d = sx(e) - x0; if (Math.abs(d) > 4) moved = true; if (moved) tune(Math.round((f0 - d * per) / 10) * 10); }; el.onpointercancel = () => x0 = null;
+  el.onpointerup = e => { if (x0 !== null && !moved) { const v = view(), f = v.lo + sx(e) * per, c = chans(), grid = { cw: 10, usb: 100, lsb: 100 }[V.mode] || 1000;
+      if (c.length) { V.f = c.reduce((a, b) => Math.abs(b.freq - f) < Math.abs(a.freq - f) ? b : a).freq; say({ hold: V.f }); dirty = true; face(); }
+      else if (V.mode === "am") tune(f < 1.7e6 ? Math.round((f - 531e3) / 9e3) * 9e3 + 531e3 : Math.round(f / 5e3) * 5e3);
+      else { let t = f; if (V.mode === "cw" && avg) { const x = sx(e) | 0; let m = x; for (let i = Math.max(0, x - 6); i <= Math.min(W - 1, x + 6); i++) if (avg[i] > avg[m]) m = i; t = v.lo + (m + .5) * per; } tune(Math.round(t / grid) * grid); } } x0 = null; };
+  el.addEventListener("wheel", e => { e.preventDefault(); if (V.lock) return; ang -= Math.sign(e.deltaY) * 6; turned(-Math.sign(e.deltaY)); }, { passive: false });
+}
+for (const [id, r, n, a0, a1, big] of [["ticks", 122, 61, -140, 140, 10], ["tk1", 60, 11, -140, 140, 99], ["tk2", 60, 11, -140, 140, 99]]) { let h = ""; for (let i = 0; i < n; i++) { const a = (a0 + (a1 - a0) * i / (n - 1) - 90) * Math.PI / 180, l = i % big ? 8 : n > 20 ? 16 : 10; h += `<line x1="${r * Math.cos(a)}" y1="${r * Math.sin(a)}" x2="${(r + l) * Math.cos(a)}" y2="${(r + l) * Math.sin(a)}" stroke="#d5d9db" stroke-width="2"/>`; } $(id).innerHTML = h; }
+
+// ---- off it goes
+(function draw() { if (dirty) paint(); meter(); $("utc").textContent = new Date().toISOString().slice(11, 16); requestAnimationFrame(draw); })();
+face(); every(15000, async () => { RAD = await api("/api/radio"); await mine(); face(); });
+setTimeout(() => { every(1500, state); every(400, poll); every(1200, readPoll); every(1000, where); every(5000, async () => { if (V.over === "log") await panel(); keep("f", V.f); keep("mode", V.mode); }); }, 250);
+</script></body></html>

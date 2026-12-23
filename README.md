@@ -354,6 +354,12 @@ Actions, Sleep timer and Radio folders open:
   and the page and the remote show why and for how long. Chosen on the radio
   itself -- a button, the dial, or coming back at power-on -- it's said aloud,
   once.
+- **Ham radio: a front panel for the amateur bands.** The *Ham radio* icon on
+  the desktop opens a page that looks and works like a transceiver's front
+  panel: band and mode buttons, a tuning knob, a signal meter, a scope and
+  waterfall, and a screen that reads Morse, FT8, FT4, PSK31 and RTTY. It works
+  your own receiver or one on the internet, and the sound comes from the radio
+  or from the computer or phone you're using.
 - **Other people's receivers as stations.** Thousands of software radios are
   on the internet for anyone to tune, mostly radio amateurs' own. A station
   whose address is a receiver's own link plays it, with no browser: an
@@ -1388,6 +1394,9 @@ What's left to do (everything else described here is built and running):
   books and podcasts can be shared, and the window lists the recent syncs.
   Still to do: a radio with a web password pairing with its partners (today
   such a radio stays out of sync).
+- **Ham radio front panel: what's left** — filter widths and RF gain (both
+  need the receiver to offer them), and a satellites view: the next passes, and
+  what has been heard.
 - **More ways to pick the sound** — the sound by kind of audio is built (music, radio, audiobook,
   ebook, podcast). Buttons can carry a sound too (day and night sets each have their own). Still open: a sound per
   music genre (needs reliable tags), a Music/Talk tag for stations played from the page, and the same on

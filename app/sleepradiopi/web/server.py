@@ -35,6 +35,8 @@ log = logging.getLogger(__name__)
 
 REMOTE = (Path(__file__).parent / "remote.html").read_bytes()   # the phone remote (/), and the Wi-Fi set-up on the hotspot
 DESKTOP = (Path(__file__).parent / "desktop.html").read_bytes()   # the new desktop page (for computers)
+RIG = (Path(__file__).parent / "rig.html").read_bytes()     # the amateur bands as a receiver's front panel (/rig)
+RIG_TAG = hashlib.sha1(RIG).hexdigest()[:12]
 DESKTOP_TAG = hashlib.sha1(DESKTOP).hexdigest()[:12]   # an open desktop page that sees this change reloads itself
 REMOTE_TAG = hashlib.sha1(REMOTE).hexdigest()[:12]
 # The little icon in a browser's tab (a dial in the desktop's amber), for /favicon.ico: the pages link to it; without one a
@@ -85,7 +87,7 @@ def make_handler(station: Station, output: Mp3Output, speaker=None,
     if hear is not None and speaker is not None:
         speaker.elsewhere = hear          # (play and pause are about the listening there, while it's on)
     backups = backup.Store(config_file.parent / "backups") if config_file is not None else None
-    open_paths = {"/", "/index.html", "/desktop", "/classic", "/api/auth", "/api/login", "/analyser", "/analyser/", "/analyser/index.html", "/favicon.ico"}
+    open_paths = {"/", "/index.html", "/desktop", "/rig", "/classic", "/api/auth", "/api/login", "/analyser", "/analyser/", "/analyser/index.html", "/favicon.ico"}
 
 
 
@@ -237,7 +239,7 @@ def make_handler(station: Station, output: Mp3Output, speaker=None,
 
         def do_GET(self) -> None:
             path = urlparse(self.path).path
-            if (not path.startswith("/api/") and path not in ("/", "/index.html", "/desktop", "/classic", "/stream", "/favicon.ico")
+            if (not path.startswith("/api/") and path not in ("/", "/index.html", "/desktop", "/rig", "/classic", "/stream", "/favicon.ico")
                     and not path.startswith("/analyser")
                     and wifi_mod.status().get("mode") == "hotspot"):
                 # The radio's own network: a phone checking for internet
@@ -260,6 +262,8 @@ def make_handler(station: Station, output: Mp3Output, speaker=None,
                 self.end_headers()
             elif path == "/desktop":
                 self._page(DESKTOP, DESKTOP_TAG)
+            elif path == "/rig":
+                self._page(RIG, RIG_TAG)
             elif path == "/desktop/land.json":
                 self._send(LAND, "application/json")
             elif path == "/analyser":

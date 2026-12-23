@@ -350,6 +350,7 @@ class Station:
         self.monitor = None                  # playback/monitor.Monitor, if main.py gave it one
         self.radio_playing = False           # its sound is on air (not tuning in / reconnecting)
         self._busy: tuple = (None, None)     # (the source, why its receiver can't play it yet): see radio_busy
+        self._trouble: tuple = (None, None)  # (the source, why it broke off or won't start): see radio_trouble
         # The network, for a station gone silent (main sets these): is the Wi-Fi away just now? is it night? And what to
         # do then, instead of starting the music show in the small hours: pause the radio.
         self.wifi_gone: Callable[[], bool] = lambda: False
@@ -977,6 +978,12 @@ class Station:
         source, words = self._busy
         return words if source is not None and source is self._source else None
 
+    @property
+    def radio_trouble(self) -> str | None:
+        """Why the station that's on isn't heard, while it's tried again (e.g. "the receiver is full"), or None."""
+        source, why = self._trouble
+        return why if source is not None and source is self._source else None
+
     def _receiver_busy(self, tuned: dict, doing: str, wait: str) -> str:
         """The receiver said it's busy: the words for the pages. The first time, said aloud too if no page chose this."""
         words = f"The receiver is {doing}: starts in {wait}"
@@ -1030,7 +1037,7 @@ class Station:
                         continue
                     if not playing:
                         playing = self.radio_playing = True
-                        self._busy = (None, None)
+                        self._busy = self._trouble = (None, None)
                         if stalled_at is not None:
                             self._log_radio_stall(name, time.monotonic() - stalled_at, stream)
                             stalled_at = None
@@ -1057,9 +1064,10 @@ class Station:
             busy = radio_mod.busy(why)
             if busy:
                 on_air.title = self._receiver_busy(tuned, *busy)
+                self._trouble = (None, None)
                 last_sound = time.monotonic()        # (it's there, and says when: not given up on)
             else:
-                self._busy = (None, None)
+                self._busy, self._trouble = (None, None), (tuned, str(why) if why else None)
                 on_air.title = "Waiting for the Wi-Fi…" if self.wifi_gone() else "Reconnecting…"
                 log.info("radio: %s: %s; reconnecting", name, why)
             deadline = time.monotonic() + (RADIO_BUSY_RETRY_S if busy else RADIO_RETRY_S)
@@ -3217,7 +3225,7 @@ class Station:
                 now = self._book_state(book, self.book_positions.get(src["key"])) if book else {}
             return {**src, **now, "playing": on_air is not None and on_air.kind == "book"}
         if src["kind"] == "radio":
-            return {**src, "title": self.radio_title, "busy": self.radio_busy,
+            return {**src, "title": self.radio_title, "busy": self.radio_busy, "trouble": self.radio_trouble,
                     "playing": self.radio_playing and on_air is not None and on_air.kind == "radio"}
         album = self._source_album(src)
         if src["kind"] == "playlist":

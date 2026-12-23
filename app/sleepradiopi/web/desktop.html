@@ -1055,6 +1055,8 @@ const rxOrigins = stations => [...new Set(stations.map(x => rxOrigin(x.url)).fil
 function rxOnDesk(stations) {
   if (!(rxOrigins(stations).length || stations.some(x => rxKiwi(x.url) || rxOwrx(x.url) || rxRoom(x.url)))) return;
   if (!desk.some(p => p.id === RECEIVER.id)) { desk.push({ id: RECEIVER.id, ...freeSpot() }); saveDesk(); drawDesk(); }
+  // (and beside it the ham radio front panel: put there once, so one taken off the desktop stays off)
+  if (!localStorage.getItem("srd.rig")) { localStorage.setItem("srd.rig", "1"); if (!desk.some(p => p.id === PANEL.rig.id)) { desk.push({ id: PANEL.rig.id, ...freeSpot(desk.find(p => p.id === RECEIVER.id)) }); saveDesk(); drawDesk(); } }
   if (W.some(w => w.id === RECEIVER.id)) loadFolder(RECEIVER).then(drawDesk).catch(() => {});
   if (!desk.some(p => p.id === DAB.id)) dabBands(rxOrigins(stations)).then(d => {
     if (!d.length || desk.some(p => p.id === DAB.id)) return;
@@ -1157,7 +1159,7 @@ const PANEL = {};
 for (const [key, title, sym, h, page] of PANELS) PANEL[key] = mk({ id: "set:" + key, kind: "panel", key, title, sym, h, page });
 for (const [key, title, sym, h] of [["messages", "Messages", "✎", 55], ["birthdays", "Birthdays", "✿", 340], ["stations", "Stations", "R", 8], ["radios", "Other radios", "⇄", 165], ["hooks", "DJ lines", "❝", 30],
                                     ["tests", "Test sounds", "▶", 150], ["spectrum", "Frequency display", "▥", 30], ["stream", "Listen in a browser", "◠", 200], ["lists", "Themes", "A", 195],
-                                    ["findstation", "Find a station", "R", 8], ["findreceiver", "Find a receiver", "⌁", 200], ["modes", "Where to listen", "⌖", 215], ["conditions", "Band conditions", "☼", 45], ["quakes", "Earthquakes", "≋", 20], ["sun", "The sun", "☀", 45], ["aurora", "Aurora", "◠", 130], ["vhf", "VHF openings", "⌃", 200], ["warnings", "Warnings", "⚠", 35], ["signal", "My signal", "⌇", 210], ["qrz", "QRZ logbook", "Q", 225], ["lightning", "Lightning", "ϟ", 50], ["notify", "Notifications", "♪", 20], ["aircraft", "Aircraft", "✈", 215], ["r433", "433 MHz", "∿", 280], ["sondes", "Radiosondes", "⇡", 300], ["sondelive", "Sonde console", "◉", 300], ["dev", "DEV", "⚗", 40], ["findroom", "Find a room", "☊", 265], ["findpodcast", "Follow a podcast", "P", 275], ["findbook", "Find a LibriVox book", "B", 150], ["findebook", "Find an ebook", "E", 160], ["newlist", "New theme", "A", 195]])
+                                    ["findstation", "Find a station", "R", 8], ["findreceiver", "Find a receiver", "⌁", 200], ["modes", "Where to listen", "⌖", 215], ["conditions", "Band conditions", "☼", 45], ["quakes", "Earthquakes", "≋", 20], ["sun", "The sun", "☀", 45], ["aurora", "Aurora", "◠", 130], ["vhf", "VHF openings", "⌃", 200], ["warnings", "Warnings", "⚠", 35], ["signal", "My signal", "⌇", 210], ["qrz", "QRZ logbook", "Q", 225], ["lightning", "Lightning", "ϟ", 50], ["notify", "Notifications", "♪", 20], ["aircraft", "Aircraft", "✈", 215], ["r433", "433 MHz", "∿", 280], ["sondes", "Radiosondes", "⇡", 300], ["sondelive", "Sonde console", "◉", 300], ["dev", "DEV", "⚗", 40], ["rig", "Ham radio", "⏣", 205], ["findroom", "Find a room", "☊", 265], ["findpodcast", "Follow a podcast", "P", 275], ["findbook", "Find a LibriVox book", "B", 150], ["findebook", "Find an ebook", "E", 160], ["newlist", "New theme", "A", 195]])
   PANEL[key] = mk({ id: "set:" + key, kind: "panel", key, title, sym, h, page: key });
 const DJ = mk({ id: "dj", kind: "dj", title: "The DJ" });
 const NOTES = mk({ id: "notes", kind: "folder", box: "messages", title: "Messages", kids: [], sym: "✎" });   // a folder of sticky notes
@@ -2673,6 +2675,7 @@ async function open(id) {
   if (o.kind === "eqset") return applySound(o);
   if (o.kind === "wifi") return open(PANEL.wifi.id);
   if (o.kind === "action" || o.kind === "jingle" || o.kind === "noise") return play(o);   // (do it now; drag it to keep it on a button)
+  if (o === PANEL.rig) return void el("a", { href: "/rig", target: "radio-rig" }).click();      // (a page of its own: web/rig.html. Not window.open: that's this function)
   if (o.kind === "panel" && o.key === "library") return open(LISTS.id);   // (each theme has its jingles and messages)
   if (o.kind === "panel" && o.key === "voices") return open(VOICES.id);
   if (o.kind === "panel" && o.key === "birthdays") return open(BDAYS.id);
@@ -4596,7 +4599,7 @@ function folderView(o, box, win) {
   else if (o.box === "outside") tools.append(T("Notifications…", () => open(PANEL.notify.id)), T("Lightning…", () => open(PANEL.lightning.id)), T("Band conditions…", () => open(PANEL.conditions.id)), T("Aircraft…", () => open(PANEL.aircraft.id)), T("433 MHz…", () => open(PANEL.r433.id)), T("Radiosondes…", () => open(PANEL.sondes.id)), el("span", { className: "note", textContent: "Live from outside · open one for all of it · the DJ says it if you ask, in Band conditions" }));
   else if (o.box === "podcasts") tools.append(T("Follow a podcast", () => open(PANEL.findpodcast.id)), el("span", { className: "note", textContent: "Open a show for its episodes" }));
   else if (o.box === "lists") tools.append(T("New theme", () => open(PANEL.newlist.id)), el("span", { className: "note", textContent: "Double-click a theme to change it · drag one onto the radio to play it" }));
-  else if (o.box === "receiver") tools.append(T("Find a receiver", () => open(PANEL.findreceiver.id)), T("Find a room", () => open(PANEL.findroom.id)), el("span", { className: "note", textContent: "Each opens as a rig · they're the receivers your saved stations use · Name… in a rig's window gives it a name of your own" }));
+  else if (o.box === "receiver") tools.append(T("Ham radio", () => open(PANEL.rig.id)), T("Find a receiver", () => open(PANEL.findreceiver.id)), T("Find a room", () => open(PANEL.findroom.id)), el("span", { className: "note", textContent: "Each opens as a rig · they're the receivers your saved stations use · Name… in a rig's window gives it a name of your own" }));
   else if (o.box === "rxbands" || o.box === "rxband") {
     const origin = o.origin;
     tools.append(T("Tune…", () => { win.naming = !win.naming; win.banding = false; drawDesk(); }));
