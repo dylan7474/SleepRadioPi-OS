@@ -1323,6 +1323,13 @@ The cards:
   - *DECODE* reads CW, FT8, FT4, PSK31 and RTTY: one line under the waterfall,
     or *more*, which fills the screen. *LOG*: who has been heard. *NR* is the
     noise reduction.
+  - *FILTER* steps through three widths for each kind of signal (speech 1.8,
+    2.4 and 3 kHz; Morse 200, 400 and 800 Hz; AM 4, 6 and 9 kHz; digital 2.4
+    and 3 kHz), on your own receivers, a KiwiSDR or an OpenWebRX
+    (`"width"` in `POST /api/rx/tune`). *RF GAIN*, on the same knob as
+    *SCOPE*, is for your own receivers, tuned (not the FM channels); press
+    the figure under it for the normal gain. A receiver installed before these
+    came needs `receiver/install.sh` again.
   - The sound is the radio's; the *PHONES* jack moves it to the computer or
     phone the page is on, and back (*Listen here*).
 - **Find a room** — in the Stations and Receivers folders' toolbars: radio

@@ -59,7 +59,11 @@ radio's desktop: the band's key in the receiver's window, then click the
 scope, ◀ ▶ and the wheel, as on an internet receiver; the CW key there reads
 the Morse. An RTL-SDR starts at 24 MHz, so of short wave that's 12 m, CB and
 10 m -- with an aerial for them; the rest wants an upconverter, which is next.
-While it's being tuned the dongle isn't scanning: one dongle does one thing.
+`/tune` also takes `"width"`, the filter's width in Hz (speech up to 4000,
+Morse 1000, AM 9000; 0: the usual), kept for each mode, and `"gain"`, the
+dongle's in dB (0-50; -1: the one it was set up with). Both go back to the
+usual once nobody is listening; `/status` says what they are (`width`,
+`gain`, `gain_usual`). While it's being tuned the dongle isn't scanning: one dongle does one thing.
 
 Add one to the radio as a station (Stations, *Add a station*, or
 `POST /api/radio/stations`), and it goes on a button or into a programme like

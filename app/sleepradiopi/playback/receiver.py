@@ -64,12 +64,27 @@ USER_AGENT = "SleepRadio"
 OWRX_MODES = {"nfm", "am", "usb", "lsb", "cw", "sam", "wfm"}
 OWRX_PASSBAND = {"nfm": (-4000, 4000), "am": (-4000, 4000), "sam": (-4000, 4000), "usb": (300, 3000), "lsb": (-3000, -300),
                  "cw": (700, 900), "wfm": (-75000, 75000)}
+WIDTHS = (50, 10_000)       # what a filter may be set to, Hz
 WF_ROWS = 80                # of a KiwiSDR's waterfall kept for the rig (about 6 s)
 WF_ZOOM = 6                 # its zoom to begin with: 30 MHz / 2**6 = 469 kHz across
 WF_SPEED = 3                # (of 4: about 13 rows a second)
 KIWI_PASSBAND = {"am": (-4900, 4900), "amn": (-2500, 2500), "sam": (-4900, 4900), "usb": (300, 2700), "lsb": (-2700, -300),
                  "cw": (300, 700), "cwn": (470, 530), "nbfm": (-6000, 6000)}
 
+
+
+def passband(spec: dict) -> tuple[int, int]:
+    """The filter (low, high: Hz about the dial) for where a receiver is tuned: the usual one for the mode, or
+    spec["width"] of it -- about its middle, but for sideband from the voice's low end up."""
+    lo, hi = (KIWI_PASSBAND if spec["kind"] == "kiwi" else OWRX_PASSBAND)[spec["mode"]]
+    width = spec.get("width")
+    if not width:
+        return lo, hi
+    if spec["mode"] in ("usb", "lsb"):
+        low = 300 if width <= 2700 else 150
+        return (low, low + width) if spec["mode"] == "usb" else (-low - width, -low)
+    mid = (lo + hi) // 2
+    return mid - width // 2, mid + width // 2
 
 
 def dial(kind: str, freq: int, mode: str) -> int:
@@ -280,6 +295,7 @@ class ReceiverStream:
         rows = list(self._wf_rows)
         lo, hi = (rows[-1][1], rows[-1][2]) if rows else (None, None)
         out = {"kind": spec.get("kind"), "base": spec.get("base"), "freq": spec.get("freq"), "mode": spec.get("mode"),
+               "width": (lambda p: p[1] - p[0])(passband(spec)) if spec.get("mode") and spec.get("kind") in ("kiwi", "owrx") else None,
                "name": self.name, "title": self.title, "dbm": self.dbm, "ended": self.ended, "tunes": spec.get("kind") in ("kiwi", "owrx"),
                "lo": lo, "hi": hi, "n": self._wf_n,
                "rows": [[n, base64.b64encode(row).decode()] for n, a, b, row in rows if n > since and (a, b) == (lo, hi)]}
@@ -292,13 +308,16 @@ class ReceiverStream:
         return out
 
     def tune(self, freq: int | None = None, mode: str | None = None, zoom: int | None = None, centre: int | None = None,
-             profile: str | None = None) -> None:
+             profile: str | None = None, width: int | None = None) -> None:
         """Retune where it is, on the connection it has: the frequency (Hz) and mode it
-        listens on; a KiwiSDR's waterfall zoom and centre (Hz); an OpenWebRX's band
+        listens on, and its filter's width (Hz; 0: the usual; it goes back to that with
+        another mode); a KiwiSDR's waterfall zoom and centre (Hz); an OpenWebRX's band
         (profile: it moves everyone listening to that receiver). ValueError says why not."""
         spec, ws = self.spec, self._ws
+        if width and not WIDTHS[0] <= width <= WIDTHS[1]:
+            raise ValueError(f"the filter goes from {WIDTHS[0]} to {WIDTHS[1]} Hz")
         if spec is not None and spec["kind"] == "owrx":
-            ask: dict = {}
+            ask: dict = {} if width is None else {"width": width}
             if profile is not None:
                 if not any(isinstance(p, dict) and p.get("id") == profile for p in self._profiles):
                     raise ValueError("that receiver has no such band")
@@ -319,7 +338,7 @@ class ReceiverStream:
             return
         if spec is None or spec["kind"] != "kiwi":
             raise ValueError("this kind of receiver is tuned by choosing it again")
-        if freq is not None or mode is not None:
+        if freq is not None or mode is not None or width is not None:
             mode = (mode or spec["mode"]).lower()
             freq = int(spec["freq"] if freq is None else freq)
             if mode not in KIWI_PASSBAND:
@@ -328,9 +347,10 @@ class ReceiverStream:
                 raise ValueError("a KiwiSDR tunes from 0 to 30 MHz")
             if ws is None:
                 raise ValueError("the receiver isn't connected yet")
-            lo, hi = KIWI_PASSBAND[mode]
+            new = {**spec, "freq": freq, "mode": mode, "width": width if width is not None else spec.get("width") if mode == spec["mode"] else None}
+            lo, hi = passband(new)
             ws.send(f"SET mod={mode} low_cut={lo} high_cut={hi} freq={dial('kiwi', freq, mode) / 1000:.3f}")
-            spec["freq"], spec["mode"] = freq, mode
+            spec.update(new)
             self.title = said(spec) + (f" · {self.name[:60]}" if self.name else "")
         if zoom is not None or centre is not None:
             z = max(0, min(14, int(self._wf_view[0] if zoom is None and self._wf_view else zoom or 0)))
@@ -489,7 +509,7 @@ class ReceiverStream:
         deadline = self._clock() + 25.0             # (a sleeping dongle takes ~10 s to start sending)
 
         def tune() -> None:
-            lo, hi = OWRX_PASSBAND[spec["mode"]]
+            lo, hi = passband(spec)
             ws.send(json.dumps({"type": "dspcontrol", "action": "start"}))
             ws.send(json.dumps({"type": "dspcontrol", "params": {
                 "low_cut": lo, "high_cut": hi, "offset_freq": dial("owrx", spec["freq"], spec["mode"]) - cfg["center_freq"], "mod": spec["mode"],
@@ -501,8 +521,10 @@ class ReceiverStream:
             now = self._clock()
             while self._asks:                       # (from the rig: another band, or another frequency or mode in this one)
                 ask = self._asks.pop(0)
-                if "mode" in ask:
-                    spec["mode"] = ask["mode"]
+                if ask.get("mode", spec["mode"]) != spec["mode"]:
+                    spec["mode"], spec["width"] = ask["mode"], None
+                if "width" in ask:
+                    spec["width"] = ask["width"]
                 if "profile" in ask:
                     log.info("receiver: asking for the band %s", ask["profile"])
                     ws.send(json.dumps({"type": "selectprofile", "params": {"profile": ask["profile"]}}))
@@ -621,7 +643,7 @@ class ReceiverStream:
                 if not started and ("audio_rate=" in text or "sample_rate=" in text):
                     key = "audio_rate=" if "audio_rate=" in text else "sample_rate="
                     rate = float(text.split(key)[1].split()[0])
-                    lo, hi = KIWI_PASSBAND[spec["mode"]]
+                    lo, hi = passband(spec)
                     for c in (f"SET AR OK in={int(round(rate))} out=44100", "SET squelch=0 max=0", "SET genattn=0", "SET gen=0 mix=-1",
                               "SET ident_user=SleepRadio",
                               f"SET mod={spec['mode']} low_cut={lo} high_cut={hi} freq={dial('kiwi', spec['freq'], spec['mode']) / 1000:.3f}",

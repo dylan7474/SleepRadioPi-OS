@@ -579,6 +579,7 @@ class Receiver:
         self.rate_hz = int(SAMPLE_RATE_MS * 1e6)      # how much the dongle is hearing (the waterfall's width)
         self.zero_db, self.per_db = -40.0, 2.5        # ...and what its rows' bytes mean
         self.gain, self.ppm, self.device = gain, ppm, device
+        self.widths: dict[str, int] = {}              # filters other than the usual, by mode (/tune), until it rests
         try:                                          # (what was set from the web side stands, over what it was started with)
             kept = json.loads(calibration_file.read_text()) if calibration_file is not None and calibration_file.exists() else {}
             self.ppm, self.trim_hz = int(kept.get("ppm", self.ppm)), int(kept.get("trim", self.trim_hz))
@@ -650,6 +651,7 @@ class Receiver:
                 self.tuner = st.Tuner(self.rtl_tcp, audio=lambda pcm: self._send(gen, pcm), row=lambda row: self._spectrum_row(gen, row),
                                       device=self.device, gain=self.gain, ppm=self.ppm, shift_hz=self.shift_hz, trim_hz=self.trim_hz,
                                       port=self.tcp_port)
+                self.tuner.widths = self.widths
                 try:
                     self.tuner.start(spec["freq"], spec["mode"])
                 except ValueError:
@@ -825,8 +827,10 @@ class Receiver:
         if spec.get("of"):
             self.at[spec["of"]], self.at_mode[spec["of"]] = spec["freq"], spec["mode"]
 
-    def tune(self, freq: int | None = None, mode: str | None = None) -> None:
-        """Move what's being tuned (sideband, Morse or AM) to another frequency, or another of those modes."""
+    def tune(self, freq: int | None = None, mode: str | None = None, width: float | None = None, gain: float | None = None) -> None:
+        """Move what's being tuned (sideband, Morse or AM) to another frequency, or another of those modes; its filter's
+        width there (Hz; 0: the usual) and the dongle's gain (dB; below 0: the one it was set up with), both until it rests."""
+        import sleepradio_tuner as st
         with self.lock:
             spec = self.spec
             if self.tuner is None or not spec or self.proc is None or self.proc.poll() is not None:
@@ -837,6 +841,16 @@ class Receiver:
             freq = spec["freq"] if freq is None else int(freq)
             if not self.limits[0] <= freq <= self.limits[1]:
                 raise ValueError(_reach(self.limits))
+            if width and not st.NARROWEST <= width <= st.WIDEST[mode]:
+                raise ValueError(f"the filter goes from {st.NARROWEST} to {st.WIDEST[mode]} Hz in that mode")
+            if gain is not None and not gain <= st.MAX_GAIN_DB:
+                raise ValueError(f"the gain goes from 0 to {st.MAX_GAIN_DB:.0f} dB")
+            if width is not None:
+                self.widths.pop(mode, None)
+                if width:
+                    self.widths[mode] = int(width)
+            if gain is not None:
+                self.tuner.set_gain(self.gain if gain < 0 else float(gain))
             new = {"freq": freq, "mode": mode}
             of = spec.get("of")
             if of and self.bands[of]["range"][0] <= freq <= self.bands[of]["range"][1]:
@@ -1017,6 +1031,7 @@ class Receiver:
                 log.info("nobody listening: the dongle rests")
             self._stop()
             self.spec = None
+            self.widths.clear()
             self.gen += 1
 
     def _stderr_run(self, proc: subprocess.Popen) -> None:
@@ -1128,6 +1143,9 @@ class Receiver:
                    "bands": {k: {"name": b["name"], "channels": len(b["channels"])} for k, b in self.bands.items()}}
             if running and self.tuner is not None:    # (tuned like a rig: /tune moves it; the passband's strength, dB of full scale)
                 out["tunes"], out["level_db"] = True, round(self.tuner.level_db, 1)
+                import sleepradio_tuner as st
+                lo, hi = st.passband(spec["mode"], self.widths.get(spec["mode"]))
+                out["width"], out["gain"], out["gain_usual"] = round(hi - lo), self.tuner.gain, self.gain
             if self.scanning is not None:
                 out["scan"] = {**self.scanning, "found": list(self.scanning["found"])}
             if running and self.dab is not None:
@@ -1241,8 +1259,9 @@ def make_handler(receiver: Receiver):
                     receiver.scan()
                 elif path == "/skip":                   # {"freq": Hz, "on": true | false}
                     receiver.skip(int(body["freq"]), body.get("on", True) is not False)
-                elif path == "/tune":                 # {"freq": Hz or MHz, "mode": "usb" | "lsb" | "cw" | "am"}: either or both
-                    receiver.tune(None if body.get("freq") is None else _hz(body["freq"]), body.get("mode"))
+                elif path == "/tune":                 # {"freq": Hz or MHz, "mode": "usb" | "lsb" | "cw" | "am", "width": Hz, "gain": dB}: any of them
+                    receiver.tune(None if body.get("freq") is None else _hz(body["freq"]), body.get("mode"),
+                                  *(None if body.get(k) is None else float(body[k]) for k in ("width", "gain")))
                 elif path == "/calibrate":            # {"ppm": parts per million, "trim": Hz}: kept; reception starts afresh
                     receiver.calibrate(body["ppm"], body["trim"])
                 elif path == "/hold":                 # {"freq": Hz} or {"freq": null}

@@ -43,6 +43,9 @@ AUDIO_RATE = FS * M // N     # 12 000
 BIN = FS / N
 PASS = {"usb": (300.0, 2700.0), "lsb": (-2700.0, -300.0), "cw": (-200.0, 200.0), "am": (-4500.0, 4500.0)}     # about the frequency tuned, Hz
 MODES = tuple(PASS)
+WIDEST = {"usb": 4000, "lsb": 4000, "cw": 1000, "am": 9000}      # the widest filter each may be given, Hz (of the 12 kHz kept)
+NARROWEST = 100
+MAX_GAIN_DB = 50.0
 CW_PITCH = 700.0             # Morse is heard at this pitch
 TAPS = 193                   # the passband's filter, at 12 kHz: about 150 Hz from passed to stopped
 USABLE_HZ = 100_000          # either side of the dongle's centre: beyond it the centre is moved
@@ -56,6 +59,16 @@ SETTLE_S = 0.08              # after the centre moves: what arrives this long is
 
 _WIN = np.sin(np.pi * (np.arange(N) + 0.5) / N).astype(np.float32)        # (its square, half-overlapped, adds up to one)
 _WIN_OUT = np.sin(np.pi * (np.arange(M) + 0.5) / M).astype(np.float32)
+
+
+def passband(mode: str, width: int | None = None) -> tuple[float, float]:
+    """What's let through, Hz about the frequency tuned: PASS, or `width` of it (speech from 300 Hz up, or 150 when it's wide)."""
+    if not width:
+        return PASS[mode]
+    if mode in ("cw", "am"):
+        return -width / 2, width / 2
+    lo = 300.0 if width <= 2700 else 150.0
+    return (lo, lo + width) if mode == "usb" else (-lo - width, -lo)
 
 
 def lowpass(half_hz: float, rate: float = AUDIO_RATE, taps: int = TAPS) -> np.ndarray:
@@ -79,14 +92,14 @@ class Demod:
         self.level_db = -120.0                           # the passband's strength, dB of full scale
         self.set(0.0, "usb")
 
-    def set(self, offset_hz: float, mode: str) -> None:
-        """Listen offset_hz from the centre of what's coming in."""
-        lo, hi = PASS[mode]
+    def set(self, offset_hz: float, mode: str, width: int | None = None) -> None:
+        """Listen offset_hz from the centre of what's coming in, through a filter that wide (None: the usual)."""
+        lo, hi = passband(mode, width)
         mid = offset_hz + (lo + hi) / 2                  # the passband's middle, in what's coming in
         self._k0 = 2 * int(round(mid / (2 * BIN)))       # the bins taken are centred here (an even bin: the pieces join without a turn)
         self._fine = mid - self._k0 * BIN                # ...which leaves it this far from the middle of them
         self._out = CW_PITCH if mode == "cw" else (lo + hi) / 2
-        self._h = lowpass((hi - lo) / 2 + 40.0)
+        self._h = lowpass((hi - lo) / 2 + (40.0 if hi - lo >= 400 else 0.0))
         self.mode = mode
         self._pick = (self._k0 + np.arange(-M // 2, M // 2)) % N
         self._place = np.arange(-M // 2, M // 2) % M
@@ -224,6 +237,7 @@ class Tuner:
         self.proc: subprocess.Popen | None = None
         self.centre = 0
         self.freq, self.mode = 0, "usb"
+        self.widths: dict[str, int] = {}                 # a filter other than the usual, by mode, Hz
         self._sock: socket.socket | None = None
         self._lock = threading.Lock()
         self._demod = Demod()
@@ -279,7 +293,13 @@ class Tuner:
                 self._skip_until = time.monotonic() + SETTLE_S
             self.freq, self.mode = int(freq), mode
             self.off = r820t_off(self.centre + self.shift_hz, self.ppm, self.driver) if self.chip == R820T else 0.0
-            self._demod.set(freq - self.centre - self.off, mode)
+            self._demod.set(freq - self.centre - self.off, mode, self.widths.get(mode))
+
+    def set_gain(self, gain: float) -> None:
+        """The dongle's gain, dB, while it runs (it takes the nearest it has)."""
+        with self._lock:
+            self.gain = gain
+            self._say(0x04, int(round(gain * 10)))
 
     def stop(self) -> None:
         self._stopped.set()

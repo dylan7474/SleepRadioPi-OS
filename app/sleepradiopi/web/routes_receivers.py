@@ -706,7 +706,7 @@ def build(ctx):
             self._send(json.dumps(said).encode(), "application/json")
             return True
         if path == "/api/rx/tune":
-            # {"base", "freq" (Hz), "mode", "zoom", "centre" (Hz), "profile"}: retune the receiver being listened to, where
+            # {"base", "freq" (Hz), "mode", "zoom", "centre" (Hz), "profile", "width" (Hz)}: retune the receiver being listened to, where
             # it is (any of them; "base" must be the one that's on, so a stale window can't move another).
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
@@ -715,7 +715,7 @@ def build(ctx):
                     raise ValueError("the radio isn't listening to that receiver")
                 num = lambda k: None if body.get(k) is None else int(float(body[k]))
                 stream.tune(num("freq"), None if body.get("mode") is None else str(body["mode"]), num("zoom"), num("centre"),
-                            None if body.get("profile") is None else str(body["profile"]))
+                            None if body.get("profile") is None else str(body["profile"]), num("width"))
             except (ValueError, TypeError, AttributeError) as e:
                 self._error(str(e))
                 return True

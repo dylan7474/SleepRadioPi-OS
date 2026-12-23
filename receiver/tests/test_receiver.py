@@ -355,6 +355,7 @@ class _FakeTuner:
 
     def __init__(self, rtl_tcp, audio, row, **kw):
         self.audio, self.row, self.kw, self.asked, self.centre, self.level_db, self.stopped = audio, row, kw, [], 0, -60.0, False
+        self.gain = kw.get("gain")
         self.proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], stderr=subprocess.PIPE)
         _FakeTuner.made.append(self)
 
@@ -367,8 +368,64 @@ class _FakeTuner:
             self.centre = st.centre_for(freq)
         self.asked.append((freq, mode))
 
+    def set_gain(self, gain):
+        self.gain = gain
+
     def stop(self):
         self.stopped = True
+
+
+def test_the_filter_can_be_narrowed_and_widened():
+    import numpy as np
+    import sleepradio_tuner as st
+    assert st.passband("usb") == (300, 2700) and st.passband("usb", 1800) == (300, 2100) and st.passband("lsb", 3000) == (-3150, -150)
+    assert st.passband("cw", 200) == (-100, 100) and st.passband("am", 4000) == (-2000, 2000)
+
+    def heard(mode, width, off):                         # how strong a tone `off` from the dial is at the filter's end, dB
+        d = st.Demod()
+        d.set(20_000, mode, width)
+        t = np.arange(st.HOP * st.HOPS * 16) / st.FS
+        x = (0.01 * np.exp(2j * np.pi * (20_000 + off) * t)).astype(np.complex64)
+        for i in range(0, len(x), st.HOP * st.HOPS):
+            d.process(x[i:i + st.HOP * st.HOPS])
+        return d.level_db
+    for mode, width, inside, outside in (("usb", 1800, 1800, 2500), ("usb", None, 2500, 3100), ("usb", 3000, 2900, 3600),
+                                         ("lsb", 1800, -1800, -2500), ("cw", 200, 0, 330), ("cw", 800, 330, 700), ("am", 4000, 1700, 2500)):
+        assert heard(mode, width, inside) - heard(mode, width, outside) > 50, (mode, width)
+        assert abs(heard(mode, width, inside) - -40) < 1.5, (mode, width)
+
+
+def test_the_filter_and_the_gain_are_set_where_its_tuned(monkeypatch):
+    import sleepradio_tuner as st
+    _FakeTuner.made.clear()
+    monkeypatch.setattr(st, "Tuner", _FakeTuner)
+    r = rx.Receiver(rx.load_bands(None), gain=29.0)
+    try:
+        r.listen({"band": "10m"})
+        t, s = _FakeTuner.made[0], r.status()
+        assert (s["width"], s["gain"], s["gain_usual"]) == (2400, 29.0, 29.0)
+        r.tune(width=1800, gain=12)
+        assert r.status()["width"] == 1800 and r.status()["gain"] == 12 and t.widths == {"usb": 1800} and t.asked[-1] == (28_400_000, "usb")
+        r.tune(mode="cw")                                # each mode has its own
+        assert r.status()["width"] == 400
+        r.tune(mode="usb")
+        assert r.status()["width"] == 1800
+        for bad in ({"width": 50}, {"width": 9000}, {"gain": 99}, {"width": float("nan")}, {"gain": float("nan")}):
+            try:
+                r.tune(**bad)
+                assert False, bad
+            except ValueError:
+                pass
+        r.tune(width=0, gain=-1)                         # the usual again
+        assert r.status()["width"] == 2400 and r.status()["gain"] == 29.0
+        r.tune(width=3000, gain=5)
+        r.rest()
+        r.listen({"band": "10m"})                        # (and after a rest)
+        assert r.status()["width"] == 2400 and r.status()["gain"] == 29.0
+    finally:
+        r.rest()
+        for t in _FakeTuner.made:
+            t.proc.kill()
 
 
 def test_a_tuned_band_is_moved_where_it_is_and_whoever_listens_stays(monkeypatch):
@@ -530,7 +587,7 @@ def test_an_r820t_dongle_goes_in_steps_and_they_are_allowed_for(monkeypatch):
     t = st.Tuner("rtl_tcp", None, None, ppm=67, shift_hz=125_000_000, trim_hz=218)
     monkeypatch.setattr(t, "_say", lambda command, value: None)
     seen = []
-    monkeypatch.setattr(t._demod, "set", lambda offset, mode: seen.append(offset))
+    monkeypatch.setattr(t._demod, "set", lambda offset, mode, width=None: seen.append(offset))
     t.tune(13_724_000, "usb", recentre=True)             # another chip (or not known yet): picked out where it was asked for
     t.chip = st.R820T
     t.tune(13_724_000, "usb", recentre=True)             # an R820T: where it really is

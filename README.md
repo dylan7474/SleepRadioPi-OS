@@ -1394,9 +1394,8 @@ What's left to do (everything else described here is built and running):
   books and podcasts can be shared, and the window lists the recent syncs.
   Still to do: a radio with a web password pairing with its partners (today
   such a radio stays out of sync).
-- **Ham radio front panel: what's left** — filter widths and RF gain (both
-  need the receiver to offer them), and a satellites view: the next passes, and
-  what has been heard.
+- **Ham radio front panel: what's left** — a satellites view: the next passes,
+  and what has been heard.
 - **More ways to pick the sound** — the sound by kind of audio is built (music, radio, audiobook,
   ebook, podcast). Buttons can carry a sound too (day and night sets each have their own). Still open: a sound per
   music genre (needs reliable tags), a Music/Talk tag for stations played from the page, and the same on

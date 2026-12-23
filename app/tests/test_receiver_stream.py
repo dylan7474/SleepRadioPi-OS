@@ -204,7 +204,16 @@ def test_kiwisdr_for_the_rig_its_waterfall_its_meter_and_tuning_where_it_is() ->
     s.tune(freq=14_030_250, mode="cw")             # Morse: the frequency is the signal's, the receiver set below it
     assert ws.sent[-1] == "SET mod=cw low_cut=300 high_cut=700 freq=14029.750" and s.rig()["freq"] == 14_030_250
     assert (rx.dial("kiwi", 7_030_000, "cw"), rx.dial("owrx", 7_030_000, "cw"), rx.dial("kiwi", 7_150_000, "lsb")) == (7_029_500, 7_029_200, 7_150_000)
-    s.tune(freq=14_205_000, mode="usb")
+    s.tune(width=200)                              # its filter: about the same tone
+    assert ws.sent[-1] == "SET mod=cw low_cut=400 high_cut=600 freq=14029.750" and s.rig()["width"] == 200
+    s.tune(freq=14_031_000)                        # (it stays as it's tuned along)
+    assert ws.sent[-1] == "SET mod=cw low_cut=400 high_cut=600 freq=14030.500"
+    s.tune(mode="lsb", width=3000)
+    assert ws.sent[-1] == "SET mod=lsb low_cut=-3150 high_cut=-150 freq=14031.000"
+    s.tune(width=0)
+    assert ws.sent[-1] == "SET mod=lsb low_cut=-2700 high_cut=-300 freq=14031.000" and s.rig()["width"] == 2400
+    s.tune(width=1800)
+    s.tune(freq=14_205_000, mode="usb")            # (another mode: its usual one)
     for bad, why in (({"mode": "wfm"}, "modes"), ({"freq": 99_000_000}, "30 MHz")):
         try:
             s.tune(**bad)
