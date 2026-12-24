@@ -1806,6 +1806,11 @@ The cards:
   `{"feeds": [{"key", "title", "about", "columns", "rows", "lines"}...]}`, each a table, a log (newest first) or both, and optionally a timeline
   (`"from"`, `"to"`, `"lanes": [{"name", "on", "note", "spans": [[from, to, words, something came of it]...]}]`). Shown raw, cut to size, so a new
   experiment needs nothing new here. Tile `"dev"`, only while something answers; the window is `UI.dev` in desktop.html.
+  *Satellites* (`playback/sats.py`, `GET /api/sats`; handed the same picture as Ships, and it reads the feeds `next`, `sats` and `heard` by their
+  columns' names): the passes to come with their tracks (`track()`: eight places, "degrees up bearing;...") and whether the receiver will listen, those
+  listened to, and the stations heard (`ft8.who()`, `ft8.path()`; the country from `PREFIXES`). The receiver works out the orbits. Only while its
+  `next` feed has a `track` column: with an older receiver there is no tile. Tile `"sats"` speaks of the next pass to be listened to (`pick()`). The
+  window is `UI.sats` in desktop.html: the sky as a circle, lines solid, dashed or dotted for heard, perhaps or not.
   *Ships* (`playback/ships.py`, `GET /api/ships`; nothing of its own is asked for: `DevFeeds.fetch()` hands it each picture, and it reads the feed
   called `ships`, by its columns' names): each ship in words (kind, flag from its number, where it's bound: `PORTS`, a UN/LOCODE that isn't there
   is shown as it came), what it's doing (`doing()`), distance and bearing from the aerial (`sondes.aerial()`), and its trail (`_tracks`, 6 h, memory

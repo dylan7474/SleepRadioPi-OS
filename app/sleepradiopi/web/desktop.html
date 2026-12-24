@@ -853,6 +853,13 @@
   .ship { cursor: pointer; }
   .ship-t { fill: none; stroke: #eef6ff; stroke-opacity: .55; stroke-width: 1.2; stroke-dasharray: 1.5 3; }
   .ship-sel { fill: none; stroke: #f2b24a; stroke-width: 2.2; }
+  .sat-t { fill: none; stroke: #eef6ff; stroke-width: 1.5; stroke-opacity: .5; stroke-linecap: round; }
+  .sat-t.not { stroke-dasharray: 2 5; } .sat-t.maybe { stroke-dasharray: 9 5; }
+  .sat-t.sel { stroke: #f2b24a; stroke-width: 3.2; stroke-opacity: 1; }
+  .sat-h { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+  .sat-a { fill: #eef6ff; fill-opacity: .6; } .sat-a.sel { fill: #f2b24a; fill-opacity: 1; }
+  .sat-now { fill: #fff; stroke: #0a1013; stroke-width: 1.5; }
+  .sat-strip { display: block; width: 100%; height: 30px; box-sizing: border-box; background: #16323f; fill: #eef6ff; padding: 4px; border-radius: 4px; margin-top: 8px; }
   .ship-top { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
   .ship-side { flex: 1 1 300px; min-width: 0; }
   .ship-key { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin-top: 8px; font-size: 12px; }
@@ -861,7 +868,9 @@
   .ship-card { border-left: 4px solid #f2b24a; padding: 6px 12px; margin: 10px 0; }
   .ship-card p { margin: 4px 0 0; white-space: pre-line; line-height: 1.5; }
   .ship-tab { max-height: 330px; overflow-y: auto; margin-top: 8px; }
+  .sat-row { display: flex; gap: 10px; padding: 6px; border-bottom: 1px solid #8884; }
   .ship-card + .ship-tab { max-height: 215px; }
+  .ship-card + .ship-tab.tall { max-height: 290px; }
   .ship-tab button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 5px 6px; border: 0; border-bottom: 1px solid #8884; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .ship-tab button[aria-pressed=true] { outline: 2px solid #f2b24a; outline-offset: -2px; }
   .ship-tab span { min-width: 0; flex: 1; } .ship-tab .r { flex: none; text-align: right; }
@@ -1278,7 +1287,7 @@ const PANEL = {};
 for (const [key, title, sym, h, page] of PANELS) PANEL[key] = mk({ id: "set:" + key, kind: "panel", key, title, sym, h, page });
 for (const [key, title, sym, h] of [["messages", "Messages", "✎", 55], ["birthdays", "Birthdays", "✿", 340], ["stations", "Stations", "R", 8], ["radios", "Other radios", "⇄", 165], ["hooks", "DJ lines", "❝", 30],
                                     ["tests", "Test sounds", "▶", 150], ["spectrum", "Frequency display", "▥", 30], ["stream", "Listen in a browser", "◠", 200], ["lists", "Themes", "A", 195],
-                                    ["findstation", "Find a station", "R", 8], ["findreceiver", "Find a receiver", "⌁", 200], ["modes", "Where to listen", "⌖", 215], ["conditions", "Band conditions", "☼", 45], ["quakes", "Earthquakes", "≋", 20], ["sun", "The sun", "☀", 45], ["aurora", "Aurora", "◠", 130], ["vhf", "VHF openings", "⌃", 200], ["warnings", "Warnings", "⚠", 35], ["signal", "My signal", "⌇", 210], ["qrz", "QRZ logbook", "Q", 225], ["lightning", "Lightning", "ϟ", 50], ["notify", "Notifications", "♪", 20], ["aircraft", "Aircraft", "✈", 215], ["r433", "433 MHz", "∿", 280], ["sondes", "Radiosondes", "⇡", 300], ["sondelive", "Sonde console", "◉", 300], ["ships", "Ships", "⛴", 205], ["dev", "DEV", "⚗", 40], ["rig", "Ham radio", "⏣", 205], ["findroom", "Find a room", "☊", 265], ["findpodcast", "Follow a podcast", "P", 275], ["findbook", "Find a LibriVox book", "B", 150], ["findebook", "Find an ebook", "E", 160], ["newlist", "New theme", "A", 195]])
+                                    ["findstation", "Find a station", "R", 8], ["findreceiver", "Find a receiver", "⌁", 200], ["modes", "Where to listen", "⌖", 215], ["conditions", "Band conditions", "☼", 45], ["quakes", "Earthquakes", "≋", 20], ["sun", "The sun", "☀", 45], ["aurora", "Aurora", "◠", 130], ["vhf", "VHF openings", "⌃", 200], ["warnings", "Warnings", "⚠", 35], ["signal", "My signal", "⌇", 210], ["qrz", "QRZ logbook", "Q", 225], ["lightning", "Lightning", "ϟ", 50], ["notify", "Notifications", "♪", 20], ["aircraft", "Aircraft", "✈", 215], ["r433", "433 MHz", "∿", 280], ["sondes", "Radiosondes", "⇡", 300], ["sondelive", "Sonde console", "◉", 300], ["ships", "Ships", "⛴", 205], ["sats", "Satellites", "🛰", 240], ["dev", "DEV", "⚗", 40], ["rig", "Ham radio", "⏣", 205], ["findroom", "Find a room", "☊", 265], ["findpodcast", "Follow a podcast", "P", 275], ["findbook", "Find a LibriVox book", "B", 150], ["findebook", "Find an ebook", "E", 160], ["newlist", "New theme", "A", 195]])
   PANEL[key] = mk({ id: "set:" + key, kind: "panel", key, title, sym, h, page: key });
 const DJ = mk({ id: "dj", kind: "dj", title: "The DJ" });
 const NOTES = mk({ id: "notes", kind: "folder", box: "messages", title: "Messages", kids: [], sym: "✎" });   // a folder of sticky notes
@@ -1705,6 +1714,7 @@ const OUTSIDE_PIC = {
   lightning: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
   aircraft: '<path d="M21 15.5 13.5 11V5a1.5 1.5 0 0 0-3 0v6L3 15.5V17l7.5-2v4L8.5 20.5V22l3.5-1 3.5 1v-1.5l-2-1.5v-4l7.5 2z"/>',
   sondes: '<ellipse cx="12" cy="8" rx="5" ry="6"/><path d="M8.5 13.5 11 19h2l2.5-5.5M12 19v3"/>',
+  sats: '<rect x="9.5" y="9.5" width="5" height="5" transform="rotate(45 12 12)"/><path d="M9.5 9.5 7.5 11.5 3 7l4-4 4.5 4.5zM14.5 14.5l2-2L21 17l-4 4-4.5-4.5zM5 15a5 5 0 0 0 4 4"/>',
   ships: '<path d="M3 14h18l-2.5 5.5h-13z"/><path d="M7 14V9h7l2 5M10 9V5"/>',
   r433: '<path d="M12 20V10"/><circle cx="12" cy="8" r="1.6"/><path d="M7.5 12.5a6 6 0 0 1 0-9M16.5 12.5a6 6 0 0 0 0-9M4.5 15a10 10 0 0 1 0-14M19.5 15a10 10 0 0 0 0-14"/>',
   signal: '<path d="M12 20V11"/><circle cx="12" cy="9" r="1.5"/><path d="M8.5 5.5a5 5 0 0 0 0 7M15.5 5.5a5 5 0 0 1 0 7M5.5 3a9 9 0 0 0 0 12M18.5 3a9 9 0 0 1 0 12"/>',
@@ -2809,9 +2819,9 @@ async function open(id) {
   if (had) { had.z = ++zTop; drawDesk(); if (o.loaded) refreshOpen(); return; }
   const d = $("desk"), n = W.length;
   const rig = o.kind === "rx", big = o.kind === "programme" || o.kind === "schedule", page = (o.kind === "panel" && (o.page || UI[o.key])) || ["note", "person", "voice", "list"].includes(o.kind), wide = ["album", "playlist", "podcast", "button"].includes(o.kind);
-  const w = Math.min(d.clientWidth - 40, id === PANEL.dev.id ? 1040 : id === PANEL.ships.id ? 860 : rig ? 800 : big ? 780 : page ? 560 : wide ? 480 : 560), h = Math.min(d.clientHeight - 40, rig ? 620 : id === PANEL.ships.id ? 800 : big ? 460 : page ? 620 : 420);
+  const w = Math.min(d.clientWidth - 40, id === PANEL.dev.id ? 1040 : id === PANEL.ships.id || id === PANEL.sats.id ? 860 : rig ? 800 : big ? 780 : page ? 560 : wide ? 480 : 560), h = Math.min(d.clientHeight - 40, rig ? 620 : id === PANEL.ships.id || id === PANEL.sats.id ? 800 : big ? 460 : page ? 620 : 420);
   const win = { id, x: Math.max(8, Math.min(250 + n * 28, d.clientWidth - w - 10)), y: Math.max(8, Math.min(24 + n * 26, d.clientHeight - h - 10)), w, h, z: ++zTop, blk: 0, loading: false };
-  const mine = geom[id] || (rig || id === PANEL.dev.id || id === PANEL.ships.id ? null : geom["kind:" + o.kind]);   // the size (and place) you gave it, or its kind, last time
+  const mine = geom[id] || (rig || id === PANEL.dev.id || id === PANEL.ships.id || id === PANEL.sats.id ? null : geom["kind:" + o.kind]);   // the size (and place) you gave it, or its kind, last time
   if (mine) {
     win.w = Math.min(mine.w, d.clientWidth - 16); win.h = Math.min(mine.h, d.clientHeight - 16); win.fitted = true;
     if (mine.x != null) { win.x = Math.max(0, Math.min(mine.x, d.clientWidth - 80)); win.y = Math.max(0, Math.min(mine.y, d.clientHeight - 40)); }
@@ -2845,7 +2855,7 @@ async function refreshOpen() {
 }
 // Windows that show something live (the Aircraft window: the radio asks the receiver about every 30 s): their data is asked for again while
 // they're open, and the window redrawn when it changed (not while a box in a window is being typed in, nor while a window is dragged).
-const LIVE_PANELS = ["aircraft", "ships", "dev"];
+const LIVE_PANELS = ["aircraft", "ships", "sats", "dev"];
 async function refreshLive() {
   for (const key of LIVE_PANELS) {
     const win = W.find(w => w.id === PANEL[key]?.id);
@@ -7718,6 +7728,70 @@ const UI = {
         help([a.said ? `The receiver, ${a.said.replace(/^\d+ \w+ (\d+:\d+):\d+/, "$1 UTC")}.` : "", a.unplaced ? `${a.unplaced} more gave no place.` : "", a.earlier ? `${a.earlier} more were heard earlier.` : "", "It listens for 2 minutes in every 10, so a ship may have moved on. For interest only: never for navigation or safety."].filter(Boolean).join(" "))];
     },
   },
+  // Satellites (a tile in The world outside, only while the receiver gives passes with tracks): the sky as a circle, the horizon at its edge and straight up
+  // in the middle, north at the top and east on the right (as on a map), with each pass drawn across it. To come: the next few, the chosen one thick. Been: the
+  // chosen satellite's, a solid line heard, long dashes maybe, dots not (never colour alone). Stations: who was heard through them. The receiver works out the orbits.
+  sats: {
+    load: () => api("/api/sats"), sel: null, view: "coming",
+    build: a => {
+      const S = UI.sats, { SZ, C, R } = ScopeMap, sv = (...x) => ScopeMap.sv(...x), DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], dir = d => DIRS[Math.round(d / 45) % 8];
+      if (!a.up) return [grp("Satellites", help("No satellites: the receiver isn't giving any passes. It needs its experiments (receiver/experiments), and its address is the 433 MHz window's."))];
+      const hm = t => new Date(t * 1000).toISOString().slice(11, 16), day = t => new Date(t * 1000).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+      const id = p => p.sat + p.start, wait = m => m >= 100 ? `in ${Math.floor(m / 60)} h ${m % 60} min` : m ? `in ${m} min` : "passing now";
+      const been = S.view === "been", RES = { heard: "Heard", maybe: "Perhaps heard", no: "Not heard", missed: "Not listened to: the receiver was in use" };
+      const list = been ? a.past : a.coming, sel = list.find(p => id(p) === S.sel) || (been ? list[0] : list.find(p => p.listen !== "no") || list[0]);
+      const choose = p => { S.sel = id(p); drawDesk(); };
+      const at = ([up, deg]) => { const r = deg * Math.PI / 180, d = (90 - up) / 90 * R; return [C + Math.sin(r) * d, C - Math.cos(r) * d]; };
+      const curve = q => q.map((p, i) => { if (!i) return `M${p.map(v => v.toFixed(1))}`; const a = q[i - 2] || q[i - 1], b = q[i - 1], d = q[i + 1] || p, f = (x, y, z, s) => (x + s * (z - y) / 6).toFixed(1);
+        return `C${f(b[0], a[0], p[0], 1)},${f(b[1], a[1], p[1], 1)} ${f(p[0], b[0], d[0], -1)},${f(p[1], b[1], d[1], -1)} ${p.map(v => v.toFixed(1))}`; }).join("");
+      const sky = () => {
+        const some = list.filter((p, i) => p.track.length && (been ? p.sat === sel?.sat : i < 6)), shown = some.filter(p => p !== sel).reverse().concat(sel?.track.length ? [sel] : []);
+        const g = sv("svg", { viewBox: `0 0 ${SZ} ${SZ}`, role: "img", "aria-label": `The sky, ${been ? `with the passes of ${sel?.sat} listened to` : "with the next passes"}; the list says them in words` });
+        for (const up of [0, 30, 60]) { const r = (90 - up) / 90 * R; g.append(sv("circle", { cx: C, cy: C, r, fill: "none", stroke: "#8fe8bd", "stroke-opacity": up ? .4 : .75, "stroke-width": up ? 1.1 : 1.5, "stroke-dasharray": up ? "4 4" : "" })); if (up) g.append(sv("text", { x: C + 4, y: C + r - 5, class: "rng" }, `${up}° up`)); }
+        g.append(sv("line", { x1: C, y1: C - R, x2: C, y2: C + R, stroke: "#8fe8bd", "stroke-opacity": .14 }), sv("line", { x1: C - R, y1: C, x2: C + R, y2: C, stroke: "#8fe8bd", "stroke-opacity": .14 }));
+        for (const [t, d] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) { const [x, y] = at([-5.5, d]); g.append(sv("text", { x, y: y + 4, "text-anchor": "middle", class: "rng" }, t)); }
+        for (const p of shown) {
+          const q = p.track.map(at), on = p === sel ? " sel" : "", d = curve(q), [x1, y1] = q[q.length - 2], [x, y] = q[q.length - 1], turn = Math.atan2(y - y1, x - x1) * 180 / Math.PI;
+          const h = sv("path", { d, class: "sat-h" }); h.append(sv("title", {}, `${p.sat}, ${hm(p.start)} UTC`)); h.onclick = () => choose(p);
+          g.append(sv("path", { d, class: `sat-t${on}${been ? (p.result === "heard" ? "" : p.result === "maybe" ? " maybe" : " not") : ""}` }), sv("path", { d: "M7 0L-4 5L-4 -5Z", class: "sat-a" + on, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(0)}) scale(${on ? 1.3 : .8})` }), h);
+        }
+        if (sel?.track.length) {
+          const q = sel.track.map(at), said = (p, t) => { const right = p[0] < C, out = right ? -9 : 9, W = t.length * 6.9, x = Math.max(right ? W + 4 : 4, Math.min(right ? SZ - 4 : SZ - W - 4, p[0] + out)); return sv("text", { x, y: p[1] + (p[1] > C ? 16 : -10), "text-anchor": right ? "end" : "start", class: "air-ac" }, t); };
+          const hi = sel.track.reduce((m, p, i) => p[0] > sel.track[m][0] ? i : m, 0), [hx, hy] = q[hi];
+          g.append(sv("circle", { cx: q[0][0], cy: q[0][1], r: 4.5, class: "sat-a sel" }), said(q[0], hm(sel.start)), said(q[q.length - 1], hm(sel.end)), sv("text", { x: hx + (hx > SZ - 110 ? -9 : 9), y: hy - 7, "text-anchor": hx > SZ - 110 ? "end" : "start", class: "air-ac" }, `${sel.sat} ${sel.top}°`));
+          if (been && sel.best && sel.result === "heard") { const [x, y] = at(sel.best); g.append(sv("path", { d: `M${x} ${y - 8}L${x + 8} ${y}L${x} ${y + 8}L${x - 8} ${y}Z`, class: "sat-now" })); }
+        }
+        for (const p of been ? [] : a.coming) if (p.at) { const [x, y] = at(p.at); g.append(sv("circle", { cx: x, cy: y, r: 6, class: "sat-now" }), sv("circle", { cx: x, cy: y, r: 11, fill: "none", stroke: "#fff", "stroke-width": 1.6, class: "pulse" })); }
+        return el("div", { className: "air-scope" }, g);
+      };
+      const line1 = (cls, w) => { const g = sv("svg", { viewBox: "-11 -11 22 22", "aria-hidden": "true" }); g.append(sv("path", { d: "M-9 5Q0 -9 9 5", class: "sat-t " + cls, style: "stroke-opacity:1" })); return el("span", {}, g, w); };
+      const dot = (n, w) => { const g = sv("svg", { viewBox: "-11 -11 22 22", "aria-hidden": "true" }); g.append(n); return el("span", {}, g, w); };
+      const key = el("div", { className: "ship-key" }, ...(been ? [line1("", "heard"), line1("maybe", "perhaps"), line1("not", "not heard"), dot(sv("path", { d: "M0 -8L8 0L0 8L-8 0Z", class: "sat-now" }), "strongest here")]
+        : [dot(sv("circle", { r: 4.5, class: "sat-a sel" }), "comes up"), dot(sv("path", { d: "M7 0L-4 5L-4 -5Z", class: "sat-a sel" }), "goes down"), dot(sv("circle", { r: 6, class: "sat-now" }), "there now")]));
+      const box = el("div", { className: "air-scopebox" }, sky(), key, el("p", { className: "shelp air-attr", textContent: `The whole sky: the horizon at the edge, straight up in the middle, east on the right as on a map. ${been ? (sel ? `Every pass of ${sel.sat} listened to.` : "") : "The next six passes."}` }));
+      const views = seg([["coming", "To come"], ["been", "Been"], ["stations", `Stations heard (${a.stations.length})`]], S.view, v => { S.view = v; S.sel = null; drawDesk(); });
+      views.setAttribute("aria-label", "What to show");
+      const km = w => w.km != null ? `${w.km.toLocaleString("en-GB")} km ${dir(w.deg)}` : "";
+      if (S.view === "stations") return [line(views),
+        a.stations.length ? el("div", { className: "ship-tab", style: "max-height:none" }, ...a.stations.map(w => el("div", { className: "sat-row" }, el("span", {}, el("b", { textContent: w.call }), el("em", { textContent: [w.country, w.grid, `through ${w.sat}`].filter(Boolean).join(" · ") })),
+          el("span", { className: "r" }, el("b", { textContent: km(w) || "\u00a0" }), el("em", { textContent: `${w.n} message${w.n === 1 ? "" : "s"}, last ${day(w.t)} ${hm(w.t)}` }))))) : help("Nobody yet: FT4 and FT8 messages through the amateur satellites come here."),
+        a.messages.length ? grp("The latest messages", el("div", { className: "logpre", tabIndex: 0, "aria-label": "The latest messages" }, ...a.messages.map(m => el("div", { className: "ll", textContent: `${day(m.t)} ${new Date(m.t * 1000).toISOString().slice(11, 19)}  ${m.sat}  ${m.text}` })))) : null,
+        help("Radio amateurs talking to each other through a satellite, in FT4 or FT8. Distances are from your locator to the middle of theirs. Times are UTC.")].filter(Boolean);
+      const strip = t => { const g = sv("svg", { viewBox: `0 0 ${t.length * 5} 24`, preserveAspectRatio: "none", class: "sat-strip", role: "img", "aria-label": "How strong it was through the pass, from start to end" });
+        [...t].forEach((c, i) => { const h = " ▁▂▃▄▅▆▇█".indexOf(c); if (h > 0) g.append(sv("rect", { x: i * 5 + .5, y: 24 - h * 2.8, width: 4, height: h * 2.8 })); }); return el("div", {}, g, el("p", { className: "shelp", style: "margin:2px 0 0", textContent: "Its strength through the pass, start to end" })); };
+      const long = p => Math.max(1, Math.round((p.end - p.start) / 60)), ends = p => p.track.length ? `Comes up in the ${dir(p.track[0][1])}, goes down in the ${dir(p.track[p.track.length - 1][1])}` : "";
+      const HEAR = { yes: "The receiver will listen", recorded: "The receiver will record it", no: "The receiver won't be listening" };
+      const card = sel ? el("div", { className: "ship-card", role: "status" }, el("b", { textContent: `${sel.sat} · ${been ? RES[sel.result] : wait(sel.in_min)}` }), el("p", { textContent: [sel.what,
+        `${day(sel.start)} ${hm(sel.start)}${been && sel.result === "missed" ? "" : ` to ${hm(sel.end)}`} UTC · ${sel.top}° up at its highest`, ends(sel),
+        been ? [sel.result === "heard" && sel.best ? `Strongest ${sel.best[0]}° up in the ${dir(sel.best[1])}` : "", sel.messages ? `${sel.messages} messages` : "", sel.cut ? "cut short: somebody wanted the receiver" : "", sel.score[1] ? `${sel.sat} heard on ${sel.score[0]} of ${sel.score[1]} passes` : ""].filter(Boolean).join(" · ") : HEAR[sel.listen] + (sel.at ? ` · now ${sel.at[0]}° up in the ${dir(sel.at[1])}` : "")].filter(Boolean).join("\n") }),
+        been && sel.strip.trim() ? strip(sel.strip) : null) : null;
+      const rows = el("div", { className: "ship-tab tall" }, ...list.map(p => { const b = el("button", { type: "button" }, el("span", {}, el("b", { textContent: p.sat }), el("em", { textContent: been ? [RES[p.result].split(":")[0], p.messages ? `${p.messages} messages` : ""].filter(Boolean).join(" · ") : `${{ yes: "◉ listening", recorded: "● recording", no: "not listening" }[p.listen]} · ${long(p)} min` })),
+          el("span", { className: "r" }, el("b", { textContent: `${day(p.start)} ${hm(p.start)}` }), el("em", { textContent: `${p.top}° up${been ? "" : " · " + wait(p.in_min)}` })));
+        b.setAttribute("aria-pressed", String(p === sel)); b.onclick = () => choose(p); return b; }));
+      return [line(views), el("div", { className: "ship-top" }, box, el("div", { className: "ship-side" }, card, list.length ? rows : help(been ? "None listened to yet." : "No good passes in the next day."))),
+        help(been ? "Heard means a signal that moved in pitch just as the satellite's should. Times are UTC." : "Passes that get at least 20° up. The receiver has one aerial and one dongle for all this, so it can't listen to every one. Times are UTC.")];
+    },
+  },
   // Radiosondes (a tile in The world outside, only while the receiver's background service answers): the weather balloons its decoder hears. The flights are
   // kept in the radio's memory (the service only knows a flight while it hears it). Distances are km from the aerial; the map is the Aircraft scope's.
   sondes: {
@@ -9353,7 +9427,7 @@ function outsideSaw() {
   try { localStorage.setItem("srd.outsideSeen", JSON.stringify(outsideSeen)); } catch {}
   setTimeout(drawDesk); outsidePill();
 }
-const outsidePanel = key => PANEL[{ quakes: "quakes", warnings: "warnings", signal: "signal", qrz: "qrz", lightning: "lightning", aircraft: "aircraft", r433: "r433", sondes: "sondes", ships: "ships", dev: "dev", sun: "sun", aurora: "aurora", vhf: "vhf" }[key] || "conditions"].id;
+const outsidePanel = key => PANEL[{ quakes: "quakes", warnings: "warnings", signal: "signal", qrz: "qrz", lightning: "lightning", aircraft: "aircraft", r433: "r433", sondes: "sondes", ships: "ships", sats: "sats", dev: "dev", sun: "sun", aurora: "aurora", vhf: "vhf" }[key] || "conditions"].id;
 let pillAt = 0, pillOne = null, pillSays = false;
 function outsidePill(step) {                          // one alert at a time: first where it is (the tile's name), then what it says, four seconds each
   const p = $("outsidePill"), a = OUTSIDE_NOW.alerts;

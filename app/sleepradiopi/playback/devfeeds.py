@@ -82,8 +82,9 @@ class DevFeeds(Kept):
     def fetch(self) -> dict | None:
         had = super().fetch()
         if had is not None and self is devfeeds:
-            from sleepradiopi.playback import ships
-            ships.ships.take(had["feeds"])           # (one of them has a window of its own)
+            from sleepradiopi.playback import sats, ships
+            ships.ships.take(had["feeds"])           # (some of them have windows of their own)
+            sats.sats.take(had["feeds"])
         return had
 
     def wanted(self) -> bool:

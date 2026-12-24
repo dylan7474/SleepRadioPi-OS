@@ -661,6 +661,13 @@ Actions, Sleep timer and Radio folders open:
   how fast and where it's bound. The receiver listens for 2 minutes in every 10,
   so each says how long ago it was heard, and one not heard for half an hour is
   drawn as an outline. For interest only: never for navigation or safety.
+- **Satellites.** With the experiments' satellite roll-call, a *Satellites*
+  tile and window show the next day's passes of ten satellites (amateur ones,
+  the space station, two weather satellites) drawn across a circle of sky, the
+  horizon at its edge and straight up in the middle, so you can see where to
+  look or point an aerial. *Been* is the passes the receiver listened to, and
+  whether each was heard; *Stations heard* is the radio amateurs whose FT4 or
+  FT8 messages came through one, with their country and how far away.
 - **Radiosondes.** The same service also listens for the weather balloons
   launched twice a day (about 11:15 and 23:15 UTC) on 400-406 MHz. With the
   receiver's address set (one address does both), a *Radiosondes* tile and window

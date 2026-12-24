@@ -125,6 +125,16 @@ def coming(end):
     while t<to and (p:=plan(t,to,done,avoid)):
         a,b,top,sat,_=p; out.append((a,b,round(top),sat[0])); k=(sat[0],a.date()); done[k]=done.get(k,0)+1; t=b+dt.timedelta(seconds=20)
     return out
+def track(s,a,b,n=8):
+    """the way across the sky, for a chart: n places evenly in time, "degrees up bearing;..." (60 characters at most)"""
+    return ';'.join('%d %d'%(max(0,round(e)),round(z)%360) for e,z in (look(s,a+(b-a)*i/(n-1)) for i in range(n)))
+def everyone(end,hours=24):
+    """every good pass in the next day, listened to or not: [(start, end, highest, name, track, listened to)], soonest first"""
+    t=utc(); to=t+dt.timedelta(hours=hours); books=[(sat,*book(sat,t,to)) for sat in SATS]; out=[]          # (first, so that coming() uses the same)
+    mine={(name,a) for a,_,_,name in coming(end)} if t<end else set()
+    for sat,s,ps in books:
+        out+=[(a,b,round(top),sat[0],track(s,a,b),(sat[0],a) in mine) for a,b,top in ps if b>t and a<to]
+    return sorted(out,key=lambda q:q[0])
 def tidy():
     """the big files go after a while (keep_days; 0: never); what was heard, the .json, stays"""
     old=time.time()-S['keep_days']*86400

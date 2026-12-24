@@ -11,6 +11,10 @@ They are experiments: they work, on one aerial in one place, and nothing else de
 | `sleepradio-dsc` | **Marine channel 70**: digital calls between ships and coast stations | `dsc/calls.jsonl`, `dsc/clips/` |
 | `sleepradio-iss` | Records the **space station's** voice repeater on 437.800 MHz, on passes you choose | `iss/`: MP3, I/Q, `.json` |
 
+`sleepradio-dev` also works out every good pass of those satellites in the next day (with its track across the sky, and whether the roll-call will
+listen), whether or not the roll-call is running. The ships and the satellites have windows of their own on the radios (*Ships*, *Satellites*): they
+read the feeds `ships`, `next`, `sats` and `heard` by their columns' names, so a column may be added but not renamed.
+
 All of it receives only, and nothing is sent anywhere; orbits are fetched from celestrak.org about once a day. **Never rely on the ships or
 channel 70 for safety.** The channel 70 decoder reads made-up calls well (to about 8 dB) but has not yet met a real one.
 

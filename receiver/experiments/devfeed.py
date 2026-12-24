@@ -148,21 +148,53 @@ def f_log():
         if m and not re.search(r'librtl|zero-copy|Consumed|Reading samples|WARNING: libsnd|Compile without',m[5]): out.append(f'{m[2]}/{m[1]} {m[3]} {m[5]}')
     return dict(key='log',title='Everything',about='What every experiment on the receiver has said, newest first (UTC).',lines=out+['Ships: '+x for x in AIS[:20]])
 BARS=' ▁▂▃▄▅▆▇█'
+def thin(sky,n=8):
+    """a pass's places (one each 10 s) -> as rollcall.track() has them"""
+    return ';'.join('%d %d'%tuple(sky[round(i*(len(sky)-1)/(n-1))]) for i in range(n)) if len(sky)>=n else ''
 def f_sats():
     rows=[]; lines=[]
     for p in logs()[:-200:-1]:
         try: r=json.load(open(p))
         except ValueError: continue
         s=dt.datetime.fromisoformat(r['start']); v='HEARD' if r.get('heard') else 'maybe' if r.get('maybe') else 'not run' if r.get('heard') is None else 'no'; k=r.get('at'); sky=r.get('sky') or []; w=sky[min(len(sky)-1,k//10)] if k and sky else ['','']
-        rows.append([f'{s:%d/%m %H:%M}',r['sat'],r.get('top'),v,r.get('db'),r.get('control'),r.get('secs'),r.get('hz'),w[0],w[1],r.get('seconds'),'yes' if r.get('cut_short') else ''])
+        rows.append([f'{s:%d/%m %H:%M}',r['sat'],r.get('top'),v,r.get('db'),r.get('control'),r.get('secs'),r.get('hz'),w[0],w[1],r.get('seconds'),'yes' if r.get('cut_short') else '',thin(sky)])
         e=r.get('each10s') or []; lines.append(f"{s:%d/%m %H:%M} {r['sat']:<13} |{''.join(BARS[max(0,min(8,int(x*3)))] for x in e)}| {v}")
     n=sum(r[3]=='HEARD' for r in rows); nx=[f'Next: {w} at {a:%H:%M} UTC. ' for a,_,w in claims() if a>now()][:1]
     return dict(key='sats',title='Satellites',about=f"{n} heard in {len(rows)} passes. {''.join(nx)}dB: over the noise, in step with the satellite's own Doppler; control: the same measured out of step (heard = clearly more). The strips: strength every 10 s of each pass, rise to set.",
-        columns=['UTC','satellite','top deg','heard','dB','control','for s','Hz off','at deg up','bearing','listened s','cut'],rows=rows,lines=lines)
-PLAN=[0,[]]; CALLING=lambda:os.path.isdir(RUN+'/sleepradio-rollcall')              # (the folder is there while its service runs)
+        columns=['UTC','satellite','top deg','heard','dB','control','for s','Hz off','at deg up','bearing','listened s','cut','track'],rows=rows,lines=lines)
+PLAN=[0,[],False]; CALLING=lambda:os.path.isdir(RUN+'/sleepradio-rollcall')              # (the folder is there while its service runs)
+def recordings():
+    """when the space station's recorder is set to start"""
+    out=[]
+    for x in re.findall(r'next_elapse=\w+ (\d+-\d+-\d+ \d+:\d+:\d+)',sh('env','TZ=UTC','systemctl','show','sleepradio-iss.timer','-p','TimersCalendar')): out.append(dt.datetime.fromisoformat(x))
+    return out
+def work_out():
+    """the next day's passes, once an hour, in a thread of its own (a Pi 2 takes a minute, and the radios wait 6 s)"""
+    try:
+        had={(q[3],q[0]):q[5] for q in PLAN[1]}; t=now(); ends=rollcall.ends() if CALLING() else t
+        PLAN[1]=[(*q[:5],had.get((q[3],q[0]),q[5]) if q[0]<=t else q[5]) for q in rollcall.everyone(ends)]      # (one going on now: as it was planned)
+    except Exception as e: print(f'passes: {type(e).__name__}: {e}',flush=True)
+    finally: PLAN[2]=False; CACHE['t']=0; WAKE.set()             # (told at once, not at the next asking but one)
+def plan_passes():
+    if not PLAN[2] and time.time()-PLAN[0]>3600: PLAN[0]=time.time(); PLAN[2]=True; threading.Thread(target=work_out,daemon=True).start()
 def f_next():
-    if CALLING() and time.time()-PLAN[0]>3600: PLAN[:]=[time.time(),[[f'{a:%a %H:%M}',f'{b:%H:%M}',name,top] for a,b,top,name in rollcall.coming(rollcall.ends())]]
-    return dict(key='next',title='Next passes',about='The satellite passes the roll-call will listen to in the next day (worked out once an hour).' if CALLING() and PLAN[1] else 'No more passes before the roll-call ends.' if CALLING() else 'The roll-call is not running: no passes are planned.',columns=['starts UTC','ends','satellite','top deg'],rows=PLAN[1] if CALLING() else [])
+    t=now(); rec=recordings() if PLAN[1] else []; rows=[]
+    for a,b,top,name,path,mine in PLAN[1]:
+        if b<t: continue
+        taped=name=='ISS' and any(a-dt.timedelta(minutes=30)<=x<=a for x in rec)
+        rows.append([f'{a:%d/%m %H:%M}',f'{b:%H:%M}',name,top,'recorded' if taped else 'yes' if mine and CALLING() else 'no',path])
+    return dict(key='next',title='Next passes',about='Every good satellite pass in the next day, and whether it will be listened to (worked out once an hour).'+('' if CALLING() else ' The roll-call is not running.')+' Track: degrees up and bearing, evenly in time.',
+        columns=['starts UTC','ends','satellite','top deg','listening','track'],rows=rows)
+def f_heard():
+    """the FT4 and FT8 messages taken from the passes, newest first"""
+    rows=[]
+    for p in sorted(glob.glob(folder('rollcall')+'/*.messages.txt'),reverse=True)[:60]:
+        try:
+            with open(p) as f: ms=json.load(f)['messages']
+            with open(p[:-13]+'.json') as f: sat=json.load(f)['sat']
+        except (OSError,ValueError,KeyError): continue
+        rows+=[[m['at'],sat,m['mode'],m['mhz'],m['text']] for m in sorted(ms,key=lambda m:m['at'],reverse=True)]
+    return dict(key='heard',title='Satellite messages',about='FT4 and FT8 messages heard through the amateur satellites (UTC).',columns=['UTC','satellite','mode','MHz','message'],rows=rows[:200])
 def f_ships():
     with LOCK: S=[(k,dict(v)) for k,v in SHIPS.items()]; raw=RAW[:]
     rows=[]
@@ -199,10 +231,10 @@ def build():
     with BL:
         if CACHE['d'] and time.time()-CACHE['t']<15: return
         F=[]
-        for f in (f_time,f_log,f_sats,f_next,f_ships,f_calls,f_iss,f_dongle):
+        for f in (f_time,f_log,f_sats,f_next,f_heard,f_ships,f_calls,f_iss,f_dongle):
             try: F.append(f())
             except Exception as e: F.append(dict(key=f.__name__[2:],title=f.__name__[2:],about=f'This one went wrong: {type(e).__name__}: {e}'))
-        CACHE.update(d=json.dumps({'feeds':F[:7]+static()+F[7:]},ensure_ascii=False).encode(),t=time.time())
+        CACHE.update(d=json.dumps({'feeds':F[:8]+static()+F[8:]},ensure_ascii=False).encode(),t=time.time())
 class Web(BaseHTTPRequestHandler):
     def do_GET(s):
         ASKED[0]=time.time()
@@ -230,7 +262,7 @@ def main():
     def keep():
         while True:
             WAKE.wait(); WAKE.clear()                            # (only when a radio asks)
-            build(); time.sleep(5)
+            plan_passes(); build(); time.sleep(5)
     build(); web=ThreadingHTTPServer(('',a.port),Web); web.daemon_threads=True; threading.Thread(target=keep,daemon=True).start(); print('serving on',a.port,flush=True)
     try: web.serve_forever()
     finally: keep_memory()

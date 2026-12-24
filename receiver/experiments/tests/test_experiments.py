@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -212,12 +213,12 @@ def test_every_feed_is_there_and_the_ships_outlive_a_restart(monkeypatch):
             devfeed.CACHE.update(d=None, t=0)
             devfeed.build()
             feeds = {f["key"]: f for f in json.loads(devfeed.CACHE["d"])["feeds"]}
-            assert {"time", "log", "sats", "next", "ships", "calls", "iss", "dongle"} == set(feeds)
+            assert {"time", "log", "sats", "next", "heard", "ships", "calls", "iss", "dongle"} == set(feeds)
             assert not [f for f in feeds.values() if "went wrong" in f["about"]]
             row = dict(zip(feeds["ships"]["columns"], feeds["ships"]["rows"][0]))
             assert row["name"] == "MADE UP" and row["length m"] == 60 and 7 < row["nm"] < 9.5
             assert [x for x in feeds["time"]["lanes"] if x["name"] == "Ships (AIS)"][0]["spans"]
-            assert "not running" in feeds["next"]["about"]
+            assert "not running" in feeds["next"]["about"] and feeds["next"]["rows"] == []
             devfeed.keep_memory()
             devfeed.SHIPS.clear()
             devfeed.TURNS.clear()
@@ -227,8 +228,51 @@ def test_every_feed_is_there_and_the_ships_outlive_a_restart(monkeypatch):
         devfeed.TURNS.clear()
 
 
+def test_the_next_passes_say_where_they_go_and_who_listens(monkeypatch):
+    Satrec = pytest.importorskip("sgp4.api").Satrec
+    now = dt.datetime(2026, 12, 22, 12, 0)
+    monkeypatch.setattr(rollcall, "utc", lambda: now)
+    monkeypatch.setattr(rollcall, "SATS", [q for q in rollcall.SATS if q[0] == "ISS"])
+    monkeypatch.setattr(rollcall, "tle", lambda n: Satrec.twoline2rv(*ISS))
+    monkeypatch.setattr(rollcall, "tried", lambda: {})
+    monkeypatch.setattr(rollcall, "balloon_hours", lambda **k: [])
+    monkeypatch.setattr(rollcall, "BOOK", {})
+    monkeypatch.setattr(devfeed, "now", lambda: now)
+    monkeypatch.setattr(devfeed, "PLAN", [0, [], False])
+    monkeypatch.setattr(devfeed, "CALLING", lambda: True)
+    monkeypatch.setattr(devfeed, "sh", lambda *a, **k: "")
+    monkeypatch.setattr(rollcall, "ends", lambda: dt.datetime(9000, 1, 1))
+    devfeed.work_out()
+    f = devfeed.f_next()
+    assert f["rows"] and {r[4] for r in f["rows"]} == {"yes"}
+    for r in f["rows"]:
+        points = [tuple(map(int, x.split())) for x in r[5].split(";")]
+        assert len(r[5]) <= 60 and len(points) == 8 and max(e for e, _ in points) <= r[3] + 1 and all(8 <= points[i][0] <= 12 for i in (0, -1))
+    first = devfeed.PLAN[1][0][0]
+    start = (first - dt.timedelta(minutes=7)).strftime("%Y-%m-%d %H:%M:%S")
+    monkeypatch.setattr(devfeed, "sh", lambda *a, **k: f"TimersCalendar={{ OnCalendar=x ; next_elapse=Tue {start} UTC }}")
+    monkeypatch.setattr(devfeed, "CALLING", lambda: False)
+    assert [r[4] for r in devfeed.f_next()["rows"]] == ["recorded"] + ["no"] * (len(f["rows"]) - 1)
+
+
+def test_messages_and_tracks_from_what_is_kept(monkeypatch):
+    base = devfeed.folder("rollcall") + "/1222-1200-RS-44"
+    try:
+        Path(base + ".json").write_text(json.dumps({"sat": "RS-44", "start": "2026-12-22T12:00:00", "top": 40, "heard": True, "at": 20, "sky": [[10 + i, 5 * i] for i in range(20)], "seconds": 200}))
+        Path(base + ".messages.txt").write_text(json.dumps({"messages": [{"at": f"2026-12-22 12:0{i}:00", "mode": "FT4", "mhz": 435.61, "text": "CQ M0ABC IO91"} for i in (1, 2)]}))
+        assert devfeed.f_heard()["rows"] == [[f"2026-12-22 12:0{i}:00", "RS-44", "FT4", 435.61, "CQ M0ABC IO91"] for i in (2, 1)]
+        row = [r for r in devfeed.f_sats()["rows"] if r[0] == "22/12 12:00"][0]
+        assert row[-1].startswith("10 0;") and row[-1].endswith(";29 95") and row[-1].count(";") == 7
+    finally:
+        os.remove(base + ".json")
+        os.remove(base + ".messages.txt")
+
+
 def test_the_dev_service_starts_answers_and_puts_its_memory_away(tmp_path):
     env = {**os.environ, "SLEEPRADIO_DATA": str(tmp_path / "d"), "SLEEPRADIO_RUN": str(tmp_path / "run"), "PYTHONDONTWRITEBYTECODE": "1"}
+    (tmp_path / "d/orbits").mkdir(parents=True)                       # (orbits it has already: a test asks nobody)
+    for sat in rollcall.SATS:
+        (tmp_path / f"d/orbits/{sat[1]}.txt").write_text("\n".join(ISS) + "\n")
     p = subprocess.Popen([sys.executable, devfeed.__file__, "--port", "18077", "--no-ships"], env=env, stdout=subprocess.PIPE, text=True)
     try:
         assert "serving" in p.stdout.readline()

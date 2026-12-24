@@ -73,13 +73,13 @@ def build(ctx):
             from sleepradiopi.audio import ft8 as ft8_mod
             from sleepradiopi.playback import conditions as conditions_mod, survey as survey_mod
             out = conditions_mod.summary(conditions_mod.freshest(survey_mod.job)[1], ft8_mod.reader.heard()["heard"], time.time())
-            from sleepradiopi.playback import aircraft as air_mod, devfeeds as dev_mod, lightning as lightning_mod, qrzlog as qrz_mod, quakes as quakes_mod, radio433 as r433_mod, ships as ships_mod, sondes as sondes_mod, spots as spots_mod, ukwarnings as warn_mod
+            from sleepradiopi.playback import aircraft as air_mod, devfeeds as dev_mod, lightning as lightning_mod, qrzlog as qrz_mod, quakes as quakes_mod, radio433 as r433_mod, sats as sats_mod, ships as ships_mod, sondes as sondes_mod, spots as spots_mod, ukwarnings as warn_mod
             self._send(json.dumps(conditions_mod.with_placeholders(conditions_mod.outside(out, conditions_mod.sun.status(False, True), conditions_mod.forecast.status(False, True), conditions_mod.aurora.status(False, True),
                                                          conditions_mod.daytime(time.time(), ft8_mod.HOME), quakes_mod.quakes.status(False, True),
                                                          warn_mod.warnings.status(False, True), spots_mod.spots.status(False, True), qrz_mod.logbook.status(False, True),
                                                          lightning_mod.watch.status(), air_mod.aircraft.status(False),
                                                          r433_mod.radio433.status(False), sondes_mod.sondes.status(False),
-                                                         dev_mod.devfeeds.status(False), ships_mod.ships.status() if dev_mod.devfeeds.status(False) else None))).encode(), "application/json")
+                                                         dev_mod.devfeeds.status(False), *((ships_mod.ships.status(), sats_mod.sats.status()) if dev_mod.devfeeds.status(False) else (None, None))))).encode(), "application/json")
             return True
         if path == "/api/health":
             # The menu-bar light (health.py): is something wrong? Quiet things that go wrong on a small radio, in a sentence each.
@@ -168,6 +168,12 @@ def build(ctx):
             from sleepradiopi.playback import devfeeds as dev_mod, ships as ships_mod
             had = ships_mod.ships.status() if dev_mod.devfeeds.status(False) else None
             self._send(json.dumps({"up": bool(had), **(had or {"ships": []})}).encode(), "application/json")
+            return True
+        if path == "/api/sats":
+            # The Satellites window (playback/sats.py): the passes to come and gone, and the stations heard through them.
+            from sleepradiopi.playback import devfeeds as dev_mod, sats as sats_mod
+            had = sats_mod.sats.status() if dev_mod.devfeeds.status(False) else None
+            self._send(json.dumps({"up": bool(had), **(had or {"coming": [], "past": [], "stations": [], "messages": []})}).encode(), "application/json")
             return True
         if path == "/api/mapdata":
             # The Aircraft scope's built-in map (data/map.json, made by tools/build_mapdata.py from public-domain data): read from the
