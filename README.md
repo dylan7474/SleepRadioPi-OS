@@ -652,6 +652,15 @@ Actions, Sleep timer and Radio folders open:
   would follow the car about. The radio asks the receiver (it never sends),
   nothing is written to the card, and the history is in memory: it begins again
   when the radio does. Away from home there is simply no tile.
+- **Ships.** If that receiver also runs the experiments
+  (`receiver/experiments`) and is near the sea, a *Ships* tile and window show
+  the ships it hears (AIS, which ships send so that others can see them): a
+  chart round your aerial on the same built-in map, and a list. Each ship's
+  shape says what it's doing -- a hull pointing the way it's going, a square
+  moored, an anchor, a ring stopped -- and a click says what it is, how long,
+  how fast and where it's bound. The receiver listens for 2 minutes in every 10,
+  so each says how long ago it was heard, and one not heard for half an hour is
+  drawn as an outline. For interest only: never for navigation or safety.
 - **Radiosondes.** The same service also listens for the weather balloons
   launched twice a day (about 11:15 and 23:15 UTC) on 400-406 MHz. With the
   receiver's address set (one address does both), a *Radiosondes* tile and window

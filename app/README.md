@@ -1806,6 +1806,12 @@ The cards:
   `{"feeds": [{"key", "title", "about", "columns", "rows", "lines"}...]}`, each a table, a log (newest first) or both, and optionally a timeline
   (`"from"`, `"to"`, `"lanes": [{"name", "on", "note", "spans": [[from, to, words, something came of it]...]}]`). Shown raw, cut to size, so a new
   experiment needs nothing new here. Tile `"dev"`, only while something answers; the window is `UI.dev` in desktop.html.
+  *Ships* (`playback/ships.py`, `GET /api/ships`; nothing of its own is asked for: `DevFeeds.fetch()` hands it each picture, and it reads the feed
+  called `ships`, by its columns' names): each ship in words (kind, flag from its number, where it's bound: `PORTS`, a UN/LOCODE that isn't there
+  is shown as it came), what it's doing (`doing()`), distance and bearing from the aerial (`sondes.aerial()`), and its trail (`_tracks`, 6 h, memory
+  only). Shore stations and buoys aren't ships, and a place over `FAR_NM` needs three messages (one garbled message puts a ship anywhere). There
+  now: heard within `FRESH_MIN` (30); on the chart until `SHOWN_MIN` (180), as an outline with its age. Tile `"ships"`, only while the receiver gives
+  them; the window is `UI.ships` in desktop.html, on the Aircraft scope's map, a shape for each state (never colour alone). No alerts.
   *Radiosondes* (`playback/sondes.py`, `GET /api/sondes`; no address of its own: it uses `radio433.ADDRESS`, so the 433 MHz window's
   `POST /api/radio433` starts and forgets both): `sondes.Sondes` (a `Kept`, `EVERY_S` 15, `LAN`, nothing on the card) GETs `<base>/sondes`
   and `/status`. The service only knows a flight while it hears it, so the radio keeps the newest `KEEP` (8) flights in memory under `_mem`

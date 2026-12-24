@@ -847,6 +847,26 @@
   .air-scope .pulse { animation: air-pulse 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
   @keyframes air-pulse { from { opacity: .9; transform: scale(.6); } to { opacity: 0; transform: scale(2.6); } }
   @media (prefers-reduced-motion: reduce) { .air-scope .pulse { animation: none; } }
+  .ship-m { fill: #eef6ff; stroke: #0a1013; stroke-width: .9; stroke-linejoin: round; }
+  .ship-m.ln { fill: none; stroke: #eef6ff; stroke-width: 1.9; stroke-linecap: round; }
+  .ship-m.old { fill: none; stroke: #c9d6df; stroke-width: 1.4; stroke-dasharray: 2.4 1.8; }
+  .ship { cursor: pointer; }
+  .ship-t { fill: none; stroke: #eef6ff; stroke-opacity: .55; stroke-width: 1.2; stroke-dasharray: 1.5 3; }
+  .ship-sel { fill: none; stroke: #f2b24a; stroke-width: 2.2; }
+  .ship-top { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .ship-side { flex: 1 1 300px; min-width: 0; }
+  .ship-key { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin-top: 8px; font-size: 12px; }
+  .ship-key span { display: inline-flex; align-items: center; gap: 4px; }
+  .ship-key svg, .ship-tab svg { width: 22px; height: 22px; background: #16323f; border-radius: 4px; flex: none; }
+  .ship-card { border-left: 4px solid #f2b24a; padding: 6px 12px; margin: 10px 0; }
+  .ship-card p { margin: 4px 0 0; white-space: pre-line; line-height: 1.5; }
+  .ship-tab { max-height: 330px; overflow-y: auto; margin-top: 8px; }
+  .ship-card + .ship-tab { max-height: 215px; }
+  .ship-tab button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 5px 6px; border: 0; border-bottom: 1px solid #8884; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .ship-tab button[aria-pressed=true] { outline: 2px solid #f2b24a; outline-offset: -2px; }
+  .ship-tab span { min-width: 0; flex: 1; } .ship-tab .r { flex: none; text-align: right; }
+  .ship-tab b, .ship-tab em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ship-tab em { font-style: normal; font-size: 12px; opacity: .75; }
   .air-scopebox.wide { width: min(600px, 100%); }
   .air3d-wrap { border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #000a, 0 0 0 5px #2c3036, 0 0 0 6px #00000080, 0 8px 22px var(--shadow); }
   .air3d-host { background: #0a1013; color: #d8efe3; padding: 10px 14px; box-sizing: border-box; }
@@ -1258,7 +1278,7 @@ const PANEL = {};
 for (const [key, title, sym, h, page] of PANELS) PANEL[key] = mk({ id: "set:" + key, kind: "panel", key, title, sym, h, page });
 for (const [key, title, sym, h] of [["messages", "Messages", "✎", 55], ["birthdays", "Birthdays", "✿", 340], ["stations", "Stations", "R", 8], ["radios", "Other radios", "⇄", 165], ["hooks", "DJ lines", "❝", 30],
                                     ["tests", "Test sounds", "▶", 150], ["spectrum", "Frequency display", "▥", 30], ["stream", "Listen in a browser", "◠", 200], ["lists", "Themes", "A", 195],
-                                    ["findstation", "Find a station", "R", 8], ["findreceiver", "Find a receiver", "⌁", 200], ["modes", "Where to listen", "⌖", 215], ["conditions", "Band conditions", "☼", 45], ["quakes", "Earthquakes", "≋", 20], ["sun", "The sun", "☀", 45], ["aurora", "Aurora", "◠", 130], ["vhf", "VHF openings", "⌃", 200], ["warnings", "Warnings", "⚠", 35], ["signal", "My signal", "⌇", 210], ["qrz", "QRZ logbook", "Q", 225], ["lightning", "Lightning", "ϟ", 50], ["notify", "Notifications", "♪", 20], ["aircraft", "Aircraft", "✈", 215], ["r433", "433 MHz", "∿", 280], ["sondes", "Radiosondes", "⇡", 300], ["sondelive", "Sonde console", "◉", 300], ["dev", "DEV", "⚗", 40], ["rig", "Ham radio", "⏣", 205], ["findroom", "Find a room", "☊", 265], ["findpodcast", "Follow a podcast", "P", 275], ["findbook", "Find a LibriVox book", "B", 150], ["findebook", "Find an ebook", "E", 160], ["newlist", "New theme", "A", 195]])
+                                    ["findstation", "Find a station", "R", 8], ["findreceiver", "Find a receiver", "⌁", 200], ["modes", "Where to listen", "⌖", 215], ["conditions", "Band conditions", "☼", 45], ["quakes", "Earthquakes", "≋", 20], ["sun", "The sun", "☀", 45], ["aurora", "Aurora", "◠", 130], ["vhf", "VHF openings", "⌃", 200], ["warnings", "Warnings", "⚠", 35], ["signal", "My signal", "⌇", 210], ["qrz", "QRZ logbook", "Q", 225], ["lightning", "Lightning", "ϟ", 50], ["notify", "Notifications", "♪", 20], ["aircraft", "Aircraft", "✈", 215], ["r433", "433 MHz", "∿", 280], ["sondes", "Radiosondes", "⇡", 300], ["sondelive", "Sonde console", "◉", 300], ["ships", "Ships", "⛴", 205], ["dev", "DEV", "⚗", 40], ["rig", "Ham radio", "⏣", 205], ["findroom", "Find a room", "☊", 265], ["findpodcast", "Follow a podcast", "P", 275], ["findbook", "Find a LibriVox book", "B", 150], ["findebook", "Find an ebook", "E", 160], ["newlist", "New theme", "A", 195]])
   PANEL[key] = mk({ id: "set:" + key, kind: "panel", key, title, sym, h, page: key });
 const DJ = mk({ id: "dj", kind: "dj", title: "The DJ" });
 const NOTES = mk({ id: "notes", kind: "folder", box: "messages", title: "Messages", kids: [], sym: "✎" });   // a folder of sticky notes
@@ -1685,6 +1705,7 @@ const OUTSIDE_PIC = {
   lightning: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
   aircraft: '<path d="M21 15.5 13.5 11V5a1.5 1.5 0 0 0-3 0v6L3 15.5V17l7.5-2v4L8.5 20.5V22l3.5-1 3.5 1v-1.5l-2-1.5v-4l7.5 2z"/>',
   sondes: '<ellipse cx="12" cy="8" rx="5" ry="6"/><path d="M8.5 13.5 11 19h2l2.5-5.5M12 19v3"/>',
+  ships: '<path d="M3 14h18l-2.5 5.5h-13z"/><path d="M7 14V9h7l2 5M10 9V5"/>',
   r433: '<path d="M12 20V10"/><circle cx="12" cy="8" r="1.6"/><path d="M7.5 12.5a6 6 0 0 1 0-9M16.5 12.5a6 6 0 0 0 0-9M4.5 15a10 10 0 0 1 0-14M19.5 15a10 10 0 0 0 0-14"/>',
   signal: '<path d="M12 20V11"/><circle cx="12" cy="9" r="1.5"/><path d="M8.5 5.5a5 5 0 0 0 0 7M15.5 5.5a5 5 0 0 1 0 7M5.5 3a9 9 0 0 0 0 12M18.5 3a9 9 0 0 1 0 12"/>',
 };
@@ -2788,9 +2809,9 @@ async function open(id) {
   if (had) { had.z = ++zTop; drawDesk(); if (o.loaded) refreshOpen(); return; }
   const d = $("desk"), n = W.length;
   const rig = o.kind === "rx", big = o.kind === "programme" || o.kind === "schedule", page = (o.kind === "panel" && (o.page || UI[o.key])) || ["note", "person", "voice", "list"].includes(o.kind), wide = ["album", "playlist", "podcast", "button"].includes(o.kind);
-  const w = Math.min(d.clientWidth - 40, id === PANEL.dev.id ? 1040 : rig ? 800 : big ? 780 : page ? 560 : wide ? 480 : 560), h = Math.min(d.clientHeight - 40, rig ? 620 : big ? 460 : page ? 620 : 420);
+  const w = Math.min(d.clientWidth - 40, id === PANEL.dev.id ? 1040 : id === PANEL.ships.id ? 860 : rig ? 800 : big ? 780 : page ? 560 : wide ? 480 : 560), h = Math.min(d.clientHeight - 40, rig ? 620 : id === PANEL.ships.id ? 800 : big ? 460 : page ? 620 : 420);
   const win = { id, x: Math.max(8, Math.min(250 + n * 28, d.clientWidth - w - 10)), y: Math.max(8, Math.min(24 + n * 26, d.clientHeight - h - 10)), w, h, z: ++zTop, blk: 0, loading: false };
-  const mine = geom[id] || (rig || id === PANEL.dev.id ? null : geom["kind:" + o.kind]);   // the size (and place) you gave it, or its kind, last time
+  const mine = geom[id] || (rig || id === PANEL.dev.id || id === PANEL.ships.id ? null : geom["kind:" + o.kind]);   // the size (and place) you gave it, or its kind, last time
   if (mine) {
     win.w = Math.min(mine.w, d.clientWidth - 16); win.h = Math.min(mine.h, d.clientHeight - 16); win.fitted = true;
     if (mine.x != null) { win.x = Math.max(0, Math.min(mine.x, d.clientWidth - 80)); win.y = Math.max(0, Math.min(mine.y, d.clientHeight - 40)); }
@@ -2824,7 +2845,7 @@ async function refreshOpen() {
 }
 // Windows that show something live (the Aircraft window: the radio asks the receiver about every 30 s): their data is asked for again while
 // they're open, and the window redrawn when it changed (not while a box in a window is being typed in, nor while a window is dragged).
-const LIVE_PANELS = ["aircraft", "dev"];
+const LIVE_PANELS = ["aircraft", "ships", "dev"];
 async function refreshLive() {
   for (const key of LIVE_PANELS) {
     const win = W.find(w => w.id === PANEL[key]?.id);
@@ -7621,6 +7642,82 @@ const UI = {
       return [line(zoom), g, says];
     },
   },
+  // Ships (a tile in The world outside, only while the receiver gives them): those its AIS listening has heard, on the Aircraft scope's map. What a ship is
+  // doing is told by its shape (a hull pointing the way it's going, a square moored, an anchor, a ring stopped), never by colour. The receiver listens 2 minutes
+  // in every 10, so each says how old its place is once that's more than a listen or two, and is drawn as an outline.
+  ships: {
+    load: () => api("/api/ships"), sel: null,
+    range() { try { return +localStorage.getItem("srd.shiprange") || 0; } catch { return 0; } },
+    build: a => {
+      const S = UI.ships, SM = ScopeMap, { SZ, C, R } = SM, sv = (...x) => SM.sv(...x), DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      if (!a.up) return [grp("Ships", help("No ships: the receiver isn't giving any. It needs its experiments (receiver/experiments), and its address is the 433 MHz window's."))];
+      const list = a.ships, called = s => s.name || `${s.flag || "ship"} ${s.mmsi}`, old = s => s.ago > a.fresh_min;
+      const ago = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min ago` : m < 1 ? "just now" : `${m} min ago`;
+      const going = t => / to /.test(t) ? t : "to " + t;                 // ("to Rotterdam", or the whole voyage as it gave it)
+      const DOING = { moving: "Under way", moored: "Moored", anchored: "At anchor", aground: "Aground", stopped: "Stopped" };
+      const RANGES = [8, 20, 40, 80], far = list.length ? list[Math.min(list.length - 1, Math.floor(list.length * .85))].nm : 0, set = S.range(), range = set || RANGES.find(r => r >= far) || 160, step = range / 4;
+      const choose = s => { S.sel = S.sel === s.mmsi ? null : s.mmsi; drawDesk(); };
+      const mark = s => {                              // its shape, about 0,0
+        const at = { class: "ship-m" + (old(s) ? " old" : "") };
+        if (s.state === "moving") return sv("path", { ...at, d: "M0 -9 L3.8 -3 L3.8 7 L-3.8 7 L-3.8 -3 Z", transform: `rotate(${s.course ?? 0})` });
+        if (s.state === "moored") return sv("rect", { ...at, x: -4, y: -4, width: 8, height: 8 });
+        if (s.state === "anchored") return sv("path", { ...at, class: at.class + " ln", d: "M0 -7V7M-3.5 -3.5H3.5M-6 2C-5 6 -2 7 0 7C2 7 5 6 6 2" });
+        return sv("circle", { ...at, class: at.class + " ln", cx: 0, cy: 0, r: 4.2 });
+      };
+      const scope = () => {
+        const inside = list.filter(s => s.nm <= range), g = sv("svg", { viewBox: `0 0 ${SZ} ${SZ}`, role: "img", "aria-label": `Chart: ${inside.length} ships within ${range} nautical miles; the list says them in words` });
+        if (a.at && SM.on() && SM.data) g.append(SM.ground(a.at, range));
+        SM.rings(g, step, "nm");
+        const spot = s => { const r = s.deg * Math.PI / 180, d = s.nm / range * R; return [C + Math.sin(r) * d, C - Math.cos(r) * d]; };
+        const order = inside.slice().sort((p, q) => (p.mmsi === S.sel) - (q.mmsi === S.sel) || q.ago - p.ago);           // (the newest on top, the one chosen above all)
+        for (const s of order) if (s.trail.length) g.append(sv("polyline", { class: "ship-t", points: s.trail.map(([e, n]) => `${(C + e / range * R).toFixed(1)},${(C - n / range * R).toFixed(1)}`).join(" ") }));
+        // (what the names must keep off: the rings' own words, and the towns')
+        const taken = [...g.querySelectorAll("text")].map(t => { const w = t.textContent.length * 6.6, x = +t.getAttribute("x"), an = t.getAttribute("text-anchor"); return [an === "end" ? x - w : an === "middle" ? x - w / 2 : x, +t.getAttribute("y"), w]; }), label = [];
+        for (const s of order) {
+          const [x, y] = spot(s), b = sv("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, class: "ship" });
+          b.append(sv("circle", { r: 12, fill: "transparent" }), ...(s.mmsi === S.sel ? [sv("circle", { r: 13, class: "ship-sel" })] : []), mark(s), sv("title", {}, `${called(s)}: ${DOING[s.state].toLowerCase()}, ${s.nm} nm`));
+          b.onclick = () => choose(s);
+          g.append(b);
+        }
+        // the names: the one chosen, then those moving, the nearest first; one that would sit on another is left to the list
+        const want = inside.slice().sort((p, q) => (q.mmsi === S.sel) - (p.mmsi === S.sel) || old(p) - old(q) || (q.state === "moving") - (p.state === "moving") || p.nm - q.nm);
+        for (const s of want) {
+          const t = called(s) + (old(s) ? ` · ${s.ago >= 60 ? Math.round(s.ago / 60) + " h" : s.ago + " min"}` : ""), [px, py] = spot(s), W = t.length * 6.9 + 4, y = py + 4;
+          const clear = x => Math.max(Math.hypot(x - C, py - C), Math.hypot(x + W - C, py - C)) < C - 6 && !taken.some(q => x < q[0] + q[2] && q[0] < x + W && Math.abs(q[1] - y) < 13) && !inside.some(o => { const [ox, oy] = spot(o); return o !== s && ox > x - 6 && ox < x + W + 6 && Math.abs(oy - py) < 10; });
+          const right = px + 12, left = px - 12 - W, x = clear(right) ? right : clear(left) ? left : s.mmsi === S.sel ? (right + W > SZ ? left : right) : null;
+          if (label.length > 11 || x === null) continue;
+          taken.push([x, y, W]); label.push(sv("text", { x, y, class: "air-ac" }, t));
+        }
+        SM.centre(g); g.append(...label);
+        return el("div", { className: "air-scope" }, g);
+      };
+      const box = el("div", { className: "air-scopebox" }), beyond = list.filter(s => s.nm > range).length;
+      const pill = (v, label) => { const b = el("button", { className: "pill", type: "button", textContent: (set === v ? "✓ " : "") + label }); b.setAttribute("aria-pressed", String(set === v)); b.onclick = () => { try { localStorage.setItem("srd.shiprange", v); } catch {} drawDesk(); }; return b; };
+      const ranges = el("div", { className: "line", style: "justify-content:center;margin-top:10px" }, el("span", { className: "shelp", textContent: "Range" }), pill(0, "Auto"), ...RANGES.map(v => pill(v, `${v} nm`)));
+      ranges.setAttribute("role", "group"); ranges.setAttribute("aria-label", "Chart range");
+      const key = el("div", { className: "ship-key" }, ...[["moving", "under way"], ["moored", "moored"], ["anchored", "at anchor"], ["stopped", "stopped"]].map(([state, word]) => {
+        const g = sv("svg", { viewBox: "-10 -10 20 20", "aria-hidden": "true" }); g.append(mark({ state, ago: 0 })); return el("span", {}, g, word); }),
+        (() => { const g = sv("svg", { viewBox: "-10 -10 20 20", "aria-hidden": "true" }); g.append(mark({ state: "moving", ago: 999 })); return el("span", {}, g, "not heard lately"); })());
+      const draw = () => box.replaceChildren(scope(), key, ranges, el("p", { className: "shelp air-attr", textContent: `Rings every ${step} nm from the aerial.${beyond ? ` ${beyond} more beyond ${range} nm.` : ""}${a.at ? "" : " No map or places: the radio doesn't know where the aerial is (set your locator)."}` }));
+      draw();
+      if (a.at && SM.on() && !SM.data && !SM.failed) SM.get().then(draw);
+      const moving = list.filter(s => !old(s) && s.state === "moving"), near = list.find(s => !old(s)), farthest = list.filter(s => !old(s)).pop(), big = list.filter(s => s.len && !old(s)).sort((p, q) => q.len - p.len)[0];
+      const fig = (n, unit, what, who) => el("div", { className: "air-fig" }, el("b", { textContent: n }, unit ? el("small", { textContent: unit }) : null), el("span", { textContent: what }), el("em", { textContent: who || "\u00a0" }));
+      const figs = el("div", { className: "air-figs" }, fig(String(a.n), "", "there now", `${moving.length} under way`), fig(near ? String(near.nm) : "–", near ? "nm" : "", "nearest", near ? called(near) : ""),
+        fig(big ? String(big.len) : "–", big ? "m" : "", "longest", big ? called(big) : ""), fig(farthest ? String(farthest.nm) : "–", farthest ? "nm" : "", "farthest", farthest ? called(farthest) : ""));
+      const s = list.find(x => x.mmsi === S.sel), card = s && el("div", { className: "ship-card", role: "status" }, el("b", { textContent: called(s) }),
+        el("p", { textContent: [[s.what || "Kind not given", s.len ? `${s.len} m long` : "", s.draught ? `draws ${s.draught.toFixed(1)} m` : "", s.flag ? `flag: ${s.flag}` : ""].filter(Boolean).join(" · "),
+          `${DOING[s.state]}${s.state === "moving" ? ` at ${s.kn} knots${s.course != null ? ", heading " + DIRS[Math.round(s.course / 45) % 8] : ""}` : ""} · ${s.nm} nm ${DIRS[Math.round(s.deg / 45) % 8]} of you${s.to ? ` · ${/ to /.test(s.to) ? "voyage: " + s.to : "bound for " + s.to}` : ""}`,
+          `Heard ${ago(s.ago)}, ${s.n} message${s.n === 1 ? "" : "s"}${s.call ? ` · callsign ${s.call}` : ""} · MMSI ${s.mmsi}`].join("\n") }));
+      const rows = list.slice().sort((p, q) => old(p) - old(q) || p.nm - q.nm), tab = el("div", { className: "ship-tab" }, ...rows.map(x => {
+        const b = el("button", { type: "button", className: old(x) ? "old" : "" }, (() => { const g = sv("svg", { viewBox: "-10 -10 20 20", "aria-hidden": "true" }); g.append(mark(x)); return g; })(),
+          el("span", {}, el("b", { textContent: called(x) }), el("em", { textContent: [x.what, x.state === "moving" ? `${x.kn} kn` : DOING[x.state].toLowerCase(), x.to ? (x.state === "moving" ? going(x.to) : x.to) : ""].filter(Boolean).join(" · ") })),
+          el("span", { className: "r" }, el("b", { textContent: `${x.nm} nm ${DIRS[Math.round(x.deg / 45) % 8]}` }), el("em", { textContent: ago(x.ago) })));
+        b.setAttribute("aria-pressed", String(x.mmsi === S.sel)); b.onclick = () => choose(x); return b; }));
+      return [el("div", { className: "ship-top" }, box, el("div", { className: "ship-side" }, figs, card || help("Click a ship, on the chart or in the list, for what it is and where it's going."), list.length ? tab : help("None heard yet: it listens for 2 minutes in every 10."))),
+        help([a.said ? `The receiver, ${a.said.replace(/^\d+ \w+ (\d+:\d+):\d+/, "$1 UTC")}.` : "", a.unplaced ? `${a.unplaced} more gave no place.` : "", a.earlier ? `${a.earlier} more were heard earlier.` : "", "It listens for 2 minutes in every 10, so a ship may have moved on. For interest only: never for navigation or safety."].filter(Boolean).join(" "))];
+    },
+  },
   // Radiosondes (a tile in The world outside, only while the receiver's background service answers): the weather balloons its decoder hears. The flights are
   // kept in the radio's memory (the service only knows a flight while it hears it). Distances are km from the aerial; the map is the Aircraft scope's.
   sondes: {
@@ -9256,7 +9353,7 @@ function outsideSaw() {
   try { localStorage.setItem("srd.outsideSeen", JSON.stringify(outsideSeen)); } catch {}
   setTimeout(drawDesk); outsidePill();
 }
-const outsidePanel = key => PANEL[{ quakes: "quakes", warnings: "warnings", signal: "signal", qrz: "qrz", lightning: "lightning", aircraft: "aircraft", r433: "r433", sondes: "sondes", dev: "dev", sun: "sun", aurora: "aurora", vhf: "vhf" }[key] || "conditions"].id;
+const outsidePanel = key => PANEL[{ quakes: "quakes", warnings: "warnings", signal: "signal", qrz: "qrz", lightning: "lightning", aircraft: "aircraft", r433: "r433", sondes: "sondes", ships: "ships", dev: "dev", sun: "sun", aurora: "aurora", vhf: "vhf" }[key] || "conditions"].id;
 let pillAt = 0, pillOne = null, pillSays = false;
 function outsidePill(step) {                          // one alert at a time: first where it is (the tile's name), then what it says, four seconds each
   const p = $("outsidePill"), a = OUTSIDE_NOW.alerts;

@@ -79,6 +79,13 @@ class DevFeeds(Kept):
             raise ValueError("no feeds")
         return {"feeds": [f for f in (clean(x) for x in d["feeds"][:MOST_FEEDS]) if f]}
 
+    def fetch(self) -> dict | None:
+        had = super().fetch()
+        if had is not None and self is devfeeds:
+            from sleepradiopi.playback import ships
+            ships.ships.take(had["feeds"])           # (one of them has a window of its own)
+        return had
+
     def wanted(self) -> bool:
         return where(self._address()) is not None
 
