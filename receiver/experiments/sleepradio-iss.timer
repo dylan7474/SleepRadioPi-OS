@@ -1,0 +1,12 @@
+[Unit]
+Description=Sleep Radio experiments: when to record the space station
+
+[Timer]
+# None as it comes. Yours go in /etc/systemd/system/sleepradio-iss.timer.d/when.conf (`sudo systemctl edit sleepradio-iss.timer`),
+# a line for each pass, 5 to 10 minutes before it rises:
+#   [Timer]
+#   OnCalendar=2027-01-02 18:35:00 UTC
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

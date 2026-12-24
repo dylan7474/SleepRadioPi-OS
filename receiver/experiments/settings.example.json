@@ -1,0 +1,12 @@
+{
+  "lat": 51.48,
+  "lon": 0.0,
+  "alt_km": 0.05,
+  "device": "SRVHF001",
+  "ppm": 0,
+  "gain": 40.2,
+  "second_receiver": null,
+  "ships": true,
+  "rollcall_until": null,
+  "keep_days": 30
+}

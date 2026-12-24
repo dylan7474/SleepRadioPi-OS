@@ -1390,6 +1390,7 @@ v1.9.7).
 | Path | What |
 |---|---|
 | `app/` | The radio software (Python): the station, the DJ, the web page and API, and its tests |
+| `receiver/` | For the computer with RTL-SDR dongles: a receiver of your own, balloons and 433 MHz, the [experiments](receiver/experiments/README.md) behind the DEV window; and [how to rebuild it all](receiver/REBUILD.md) |
 | `buildroot/` | Buildroot 2026.02.x LTS, pinned as a submodule |
 | `configs/sleepradiopi_zero2w_defconfig` | The image config |
 | `board/sleepradiopi/` | Boot config, cmdline, genimage layout, build scripts |

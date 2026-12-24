@@ -1,0 +1,21 @@
+[Unit]
+Description=Sleep Radio experiments: the experiments' data for the radios' DEV window (port 8077), and ships (AIS) 2 minutes in 10
+After=network-online.target sleepradio-background.service
+Wants=network-online.target
+
+[Service]
+# Its settings are in /etc/sleepradio-experiments/settings.json, what it keeps in /var/lib/sleepradio-experiments; see install.sh.
+ExecStart=/usr/bin/python3 -u /opt/sleepradio-experiments/devfeed.py
+User=@USER@
+# (the dongle belongs to plugdev; the logs it shows, to systemd-journal)
+SupplementaryGroups=plugdev systemd-journal
+# (/run/sleepradio-dev is there while it runs: the others look there for when it wants the dongle)
+RuntimeDirectory=sleepradio-dev
+Nice=5
+MemoryMax=300M
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

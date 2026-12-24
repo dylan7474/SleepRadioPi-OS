@@ -1,0 +1,13 @@
+[Unit]
+Description=Sleep Radio experiments: record the space station's voice repeater over its next pass
+After=network-online.target sleepradio-background.service
+Wants=network-online.target
+
+[Service]
+# Started by sleepradio-iss.timer, some minutes before a pass (iss_rec.py --list says when they are).
+Type=oneshot
+ExecStart=/usr/bin/python3 -u /opt/sleepradio-experiments/iss_rec.py
+User=@USER@
+SupplementaryGroups=plugdev
+RuntimeDirectory=sleepradio-iss
+TimeoutStartSec=45min

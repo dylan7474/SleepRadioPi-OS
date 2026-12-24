@@ -1,0 +1,20 @@
+[Unit]
+Description=Sleep Radio experiments: marine channel 70 (DSC calls), in the gaps
+After=network-online.target sleepradio-background.service
+Wants=network-online.target
+
+[Service]
+# Its settings are in /etc/sleepradio-experiments/settings.json, what it keeps in /var/lib/sleepradio-experiments; see install.sh.
+ExecStart=/usr/bin/python3 -u /opt/sleepradio-experiments/dsc_listen.py
+User=@USER@
+# (the dongle belongs to plugdev; the logs it shows, to systemd-journal)
+SupplementaryGroups=plugdev systemd-journal
+# (/run/sleepradio-dsc is there while it runs: the others look there for when it wants the dongle)
+RuntimeDirectory=sleepradio-dsc
+Nice=5
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

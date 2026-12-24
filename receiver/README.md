@@ -204,8 +204,9 @@ still a channel with a squelch, as airband wants. `/status` says what can be
 tuned (`"tunable": [lowest, highest]` in Hz) and, with one, the
 `"upconverter"`.
 
-One dongle per receiver: for VHF and short wave at once that's two dongles,
-on two computers for now.
+One dongle per receiver: for VHF and short wave at once that's two dongles.
+They can share a computer, each with a service of its own
+(`sleepradio-receiver@NAME`: [Rebuilding the receiver computer](REBUILD.md), step 5).
 
 ## What else it answers
 
@@ -306,3 +307,10 @@ A dongle that nobody is listening to can be doing something else.
   open, and `/borrow?s=0` gives it back (so does that process ending). If someone presses play, your process is stopped and
   they get their station; add `&keep=a+satellite+pass` to both and they're told "the dongle is busy with a satellite pass:
   try again in 7 minutes" instead. It's refused (409) while someone is listening, and lasts 20 minutes at most.
+
+## Satellites, ships and other experiments
+
+[`experiments/`](experiments/README.md) has what else the VHF dongle does when nobody is listening: a roll-call of satellites, the
+messages amateurs send through them, ships (AIS), marine channel 70, and the space station; all shown in a Sleep Radio's DEV window.
+
+**[Rebuilding the receiver computer](REBUILD.md)** is the whole of it from a blank card, in order, with what to keep a copy of.

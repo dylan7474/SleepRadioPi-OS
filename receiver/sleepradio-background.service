@@ -17,7 +17,8 @@ RestartSec=5
 # (the jobs are stopped when the service is: they are one control group)
 TimeoutStopSec=15
 ProtectSystem=strict
-ReadWritePaths=/opt/radiosonde
+# (- : without the balloon decoder it still starts)
+ReadWritePaths=-/opt/radiosonde
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
