@@ -156,10 +156,11 @@ class Sats:
         for w in who.values():
             if home and w["grid"]:
                 w["km"], w["deg"] = ft8.path(home, w["grid"])
-        return {"all": msgs, "stations": sorted(who.values(), key=lambda w: -w["t"])}
+        return {"all": msgs, "stations": sorted(who.values(), key=lambda w: -w["t"]), "home": list(ft8.locate(home)) if home else None}
 
     def status(self) -> dict | None:
-        """{"coming": [passes, soonest first, each with "in_min" and, if it's up now, "at"], "past": [newest first], "stations", "messages"}, or None."""
+        """{"coming": [passes, soonest first, each with "in_min" and, if it's up now, "at"], "past": [newest first], "stations", "home" (the middle of the
+        radio's locator square: the centre of the stations' map), "messages"}, or None."""
         with self._lock:
             had, now = self._had, self._clock()
         if had is None:
@@ -170,7 +171,7 @@ class Sats:
                 continue
             on = p["start"] <= now
             coming.append({**p, "in_min": 0 if on else max(1, round((p["start"] - now) / 60)), "at": place(p["track"], (now - p["start"]) / (p["end"] - p["start"])) if on else None})
-        return {"coming": coming, "past": had["past"], "stations": had["stations"], "messages": had["all"][:MOST_MESSAGES]}
+        return {"coming": coming, "past": had["past"], "stations": had["stations"], "home": had["home"], "messages": had["all"][:MOST_MESSAGES]}
 
 
 def pick(coming: list[dict]) -> dict | None:

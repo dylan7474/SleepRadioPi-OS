@@ -1813,7 +1813,8 @@ The cards:
   listened to, and the stations heard (`ft8.who()`, `ft8.path()`; the country from `PREFIXES`). The receiver works out the orbits. Only while its
   `next` feed has a `track` column: with an older receiver there is no tile. Tile `"sats"` speaks of the next pass to be listened to (`pick()`). The
   window is `UI.sats` in desktop.html: the sky as a circle, lines solid, dashed or dotted for heard, perhaps or not; what is up now glides along its
-  line a step a second (`tick()`, from the track and the radio's own clock, `"now"`: nobody is asked).
+  line a step a second (`tick()`, from the track and the radio's own clock, `"now"`: nobody is asked). *Stations heard* has a map
+  (`map()`: the Aircraft scope's projection about the radio's locator, `ScopeMap.ground(at, range, false)`: the coast without the towns).
   *Ships* (`playback/ships.py`, `GET /api/ships`; nothing of its own is asked for: `DevFeeds.fetch()` hands it each picture, and it reads the feed
   called `ships`, by its columns' names): each ship in words (kind, flag from its number, where it's bound: `PORTS`, a UN/LOCODE that isn't there
   is shown as it came), what it's doing (`doing()`), distance and bearing from the aerial (`sondes.aerial()`), and its trail (`_tracks`, 6 h, memory

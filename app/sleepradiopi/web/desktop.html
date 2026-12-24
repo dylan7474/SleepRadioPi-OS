@@ -870,7 +870,7 @@
   .dev-card span { font-size: 13px; line-height: 1.35; } .dev-card em { font-style: normal; font-size: 12px; opacity: .75; margin-top: auto; }
   .dev-card i { display: block; height: 5px; border-radius: 3px; background: #8883; margin-top: 4px; overflow: hidden; } .dev-card u { display: block; height: 100%; background: currentColor; opacity: .6; }
   .dev-fold { margin-top: 10px; min-width: 0; } .dev-fold summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
-  .ship-top { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .ship-top { min-width: 0; display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
   .ship-side { flex: 1 1 300px; min-width: 0; }
   .ship-key { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin-top: 8px; font-size: 12px; }
   .ship-key span { display: inline-flex; align-items: center; gap: 4px; }
@@ -878,7 +878,6 @@
   .ship-card { border-left: 4px solid #f2b24a; padding: 6px 12px; margin: 10px 0; }
   .ship-card p { margin: 4px 0 0; white-space: pre-line; line-height: 1.5; }
   .ship-tab { max-height: 330px; overflow-y: auto; margin-top: 8px; }
-  .sat-row { display: flex; gap: 10px; padding: 6px; border-bottom: 1px solid #8884; }
   .ship-card + .ship-tab { max-height: 215px; }
   .ship-card + .ship-tab.tall { max-height: 290px; }
   .ship-tab button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 5px 6px; border: 0; border-bottom: 1px solid #8884; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -5381,7 +5380,7 @@ function cloudflareGuide(open) {
 const sbtn = (t, fn, cls = "") => Object.assign(el("button", { className: "sbtn " + cls, type: "button", textContent: t }), { onclick: fn });
 const line = (...k) => el("div", { className: "line" }, ...k);
 // a list that stays where it was scrolled to when its window is drawn again (`keep`: where that is remembered, as keep.top)
-const stay = (n, keep) => { n.onscroll = () => { keep.top = n.scrollTop; }; requestAnimationFrame(() => { n.scrollTop = keep.top; }); };
+const stay = (n, keep) => { n.onscroll = () => { keep.top = n.scrollTop; }; requestAnimationFrame(() => { n.scrollTop = keep.top; }); return n; };
 const db = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + " dB";
 const VOICE = v => ({ personal: "My voice", stock: "Standard" })[v] || v;
 const minsOf = hhmm_ => toMin(hhmm_);
@@ -5510,7 +5509,7 @@ const ScopeMap = {
     for (const [t, d] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) { const r = d * Math.PI / 180; g.append(sv("text", { x: C + Math.sin(r) * (R - 22), y: C - Math.cos(r) * (R - 22) + 4, "text-anchor": "middle", class: "rng" }, t)); }
   },
   centre(g) { g.append(this.sv("circle", { cx: this.C, cy: this.C, r: 3, fill: "#fff" }), this.sv("circle", { cx: this.C, cy: this.C, r: 7, fill: "none", stroke: "#fff", "stroke-opacity": .6 })); },
-  ground(at, range) {                           // the land, towns and airfields: a <g> for the scope's SVG
+  ground(at, range, named = true) {             // the land, towns and airfields: a <g> for the scope's SVG
     const md = this.data, { C, R, SZ, EARTH_NM } = this, sv = this.sv;
       const D2R = Math.PI / 180, cl0 = Math.cos(at[0] * D2R), proj = this.proj(at, range);
       const dLat = range / 60 * 1.15 + .05, dLon = dLat / Math.max(.2, cl0);
@@ -5530,6 +5529,7 @@ const ScopeMap = {
         d += "Z";
       }
       g.append(sv("path", { d, class: "air-land", "fill-rule": "evenodd" }));
+      if (!named) return g;                                                               // (just the coast: a map of a continent)
       const inView = (lat, lon) => { const [x, y] = proj(lat, lon); return Math.hypot(x - C, y - C) < R - 4 ? [x, y] : null; };
       const places = [];                                                                   // (towns and airfields: the biggest, in view, as many as will read)
       const townMin = range <= 40 ? 0 : range <= 120 ? 100000 : 400000, airMin = range <= 80 ? 0 : range <= 160 ? 1 : 2;
@@ -7760,7 +7760,36 @@ const UI = {
   // in the middle, north at the top and east on the right (as on a map), with each pass drawn across it. To come: the next few, the chosen one thick. Been: the
   // chosen satellite's, a solid line heard, long dashes maybe, dots not (never colour alone). Stations: who was heard through them. The receiver works out the orbits.
   sats: {
-    load: async () => { const d = await api("/api/sats"); UI.sats.ahead = d.now ? d.now - Date.now() / 1000 : 0; return d; }, sel: null, view: "coming", ahead: 0, live: [], ticking: null, top: 0,
+    load: async () => { const d = await api("/api/sats"); UI.sats.ahead = d.now ? d.now - Date.now() / 1000 : 0; return d; }, sel: null, view: "coming", ahead: 0, live: [], ticking: null, top: 0, call: null,
+    // Where the stations heard are, about the radio's own locator (the Aircraft scope's projection: distance and bearing are true from the middle).
+    // One that hasn't given its locator is only in the list.
+    map(a) {
+      const S = UI.sats, SM = ScopeMap, { SZ, C, R } = SM, sv = (...x) => SM.sv(...x), some = a.stations.filter(w => w.km != null), box = el("div", { className: "air-scopebox" });
+      const far = Math.max(0, ...some.map(w => w.km)), range = [1000, 2000, 4000, 8000, 12000].find(r => r >= far) || 20000, lost = a.stations.length - some.length;
+      const draw = () => {
+        const g = sv("svg", { viewBox: `0 0 ${SZ} ${SZ}`, role: "img", "aria-label": `Map: ${some.length} stations heard within ${range} km; the list says them in words` });
+        if (a.home && SM.on() && SM.data) g.append(SM.ground(a.home, range / 1.852, false));
+        SM.rings(g, range / 4, "km");
+        const spot = w => { const r = w.deg * Math.PI / 180, d = w.km / range * R; return [C + Math.sin(r) * d, C - Math.cos(r) * d]; }, names = [];
+        const taken = [...g.querySelectorAll("text")].map(t => { const w = t.textContent.length * 6.6, x = +t.getAttribute("x"), an = t.getAttribute("text-anchor"); return [an === "end" ? x - w : an === "middle" ? x - w / 2 : x, +t.getAttribute("y"), w]; });
+        for (const w of some.slice().sort((p, q) => (p.call === S.call) - (q.call === S.call))) {
+          const [x, y] = spot(w), on = w.call === S.call, b = sv("g", { class: "ship" });
+          b.append(sv("line", { x1: C, y1: C, x2: x, y2: y, class: "sat-t" + (on ? " sel" : ""), style: on ? "" : "stroke-opacity:.28" }), sv("circle", { cx: x, cy: y, r: 12, fill: "transparent" }), sv("circle", { cx: x, cy: y, r: on ? 6 : 4.2, class: "sat-a" + (on ? " sel" : ""), style: "fill-opacity:1" }), sv("title", {}, `${w.call}, ${w.km} km`));
+          b.onclick = () => { S.call = on ? null : w.call; drawDesk(); };
+          g.append(b);
+        }
+        for (const w of some.slice().sort((p, q) => (q.call === S.call) - (p.call === S.call) || q.km - p.km)) {      // (the names: the one chosen, then the farthest)
+          const [x, y] = spot(w), W = w.call.length * 6.9 + 4, clear = q => Math.max(Math.hypot(q[0] - C, q[1] - C), Math.hypot(q[0] + W - C, q[1] - C)) < C - 6 && !taken.some(t => q[0] < t[0] + t[2] && t[0] < q[0] + W && Math.abs(t[1] - q[1]) < 13);
+          const at = [[x + 9, y + 4], [x - 9 - W, y + 4], [x - W / 2, y - 9], [x - W / 2, y + 18]].find(clear) || (w.call === S.call ? [x + 9, y + 4] : null);
+          if (at) { taken.push([at[0], at[1], W]); names.push(sv("text", { x: at[0], y: at[1], class: "air-ac" }, w.call)); }
+        }
+        SM.centre(g); g.append(...names);
+        box.replaceChildren(el("div", { className: "air-scope" }, g), el("p", { className: "shelp air-attr", textContent: a.home ? `Rings every ${range / 4} km from your locator.${lost ? ` ${lost} more didn't give a locator: they're only in the list.` : ""}` : "No map: the radio has no locator (set yours in Band conditions)." }));
+      };
+      draw();
+      if (a.home && SM.on() && !SM.data && !SM.failed) SM.get().then(draw);
+      return box;
+    },
     // What is up now glides along its line, a step a second, by the radio's clock (the browser's may be wrong): the page has the track and the times, so nobody is asked
     tick() {
       const S = UI.sats, { C, R } = ScopeMap, t = Date.now() / 1000 + S.ahead;
@@ -7820,8 +7849,8 @@ const UI = {
       views.setAttribute("aria-label", "What to show");
       const km = w => w.km != null ? `${w.km.toLocaleString("en-GB")} km ${dir(w.deg)}` : "";
       if (S.view === "stations") return [line(views),
-        a.stations.length ? el("div", { className: "ship-tab", style: "max-height:none" }, ...a.stations.map(w => el("div", { className: "sat-row" }, el("span", {}, el("b", { textContent: w.call }), el("em", { textContent: [w.country, w.grid, `through ${w.sat}`].filter(Boolean).join(" · ") })),
-          el("span", { className: "r" }, el("b", { textContent: km(w) || "\u00a0" }), el("em", { textContent: `${w.n} message${w.n === 1 ? "" : "s"}, last ${day(w.t)} ${hm(w.t)}` }))))) : help("Nobody yet: FT4 and FT8 messages through the amateur satellites come here."),
+        a.stations.length ? el("div", { className: "ship-top" }, S.map(a), stay(el("div", { className: "ship-tab ship-side", style: "max-height:440px" }, ...a.stations.map(w => el("button", { type: "button", "ariaPressed": String(w.call === S.call), onclick: () => { S.call = S.call === w.call ? null : w.call; drawDesk(); } }, el("span", {}, el("b", { textContent: w.call }), el("em", { textContent: [w.country, w.grid, `through ${w.sat}`].filter(Boolean).join(" · ") })),
+          el("span", { className: "r" }, el("b", { textContent: km(w) || "\u00a0" }), el("em", { textContent: `${w.n} message${w.n === 1 ? "" : "s"}, last ${day(w.t)} ${hm(w.t)}` }))))), S)) : help("Nobody yet: FT4 and FT8 messages through the amateur satellites come here."),
         a.messages.length ? grp("The latest messages", el("div", { className: "logpre", tabIndex: 0, "aria-label": "The latest messages" }, ...a.messages.map(m => el("div", { className: "ll", textContent: `${day(m.t)} ${new Date(m.t * 1000).toISOString().slice(11, 19)}  ${m.sat}  ${m.text}` })))) : null,
         help("Radio amateurs talking to each other through a satellite, in FT4 or FT8. Distances are from your locator to the middle of theirs. Times are UTC.")].filter(Boolean);
       const strip = t => { const g = sv("svg", { viewBox: `0 0 ${t.length * 5} 24`, preserveAspectRatio: "none", class: "sat-strip", role: "img", "aria-label": "How strong it was through the pass, from start to end" });

@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -183,9 +184,8 @@ def _ft8_run(rx: _Receiver, monkeypatch, open_bands=(7_074_000, 10_136_000, 14_0
     The "decoder" gives the KiwiSDR five stations on a band that's open; ours the same ones moved by the receiver's
     error there -- all five, or only `ours_hears` of them, a different one each slot."""
     clock = [1_800_000_000.0]
-    monkeypatch.setattr(calibrate.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
-    monkeypatch.setattr(calibrate.time, "time", lambda: clock[0])
-    monkeypatch.setattr(calibrate.time, "monotonic", lambda: clock[0])
+    # (a clock for calibrate alone: put in the time module itself, it was moved on by any thread another test had left sleeping)
+    monkeypatch.setattr(calibrate, "time", SimpleNamespace(sleep=lambda s: clock.__setitem__(0, clock[0] + s), time=lambda: clock[0], monotonic=lambda: clock[0]))
     monkeypatch.setattr(calibrate.ft8, "decoder_path", lambda: "/usr/bin/decode_ft8")
     carriers_sound = rx.sound("x")
     slot = lambda t: (np.floor(np.asarray(t) / 15.0) % 10).astype(int)

@@ -667,7 +667,7 @@ Actions, Sleep timer and Radio folders open:
   horizon at its edge and straight up in the middle, so you can see where to
   look or point an aerial. *Been* is the passes the receiver listened to, and
   whether each was heard; *Stations heard* is the radio amateurs whose FT4 or
-  FT8 messages came through one, with their country and how far away.
+  FT8 messages came through one, with their country and how far away, on a map.
 - **Radiosondes.** The same service also listens for the weather balloons
   launched twice a day (about 11:15 and 23:15 UTC) on 400-406 MHz. With the
   receiver's address set (one address does both), a *Radiosondes* tile and window

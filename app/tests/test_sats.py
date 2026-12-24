@@ -66,7 +66,10 @@ def test_what_was_heard(s) -> None:
     assert len(had["stations"]) == 1
     w = had["stations"][0]
     assert (w["call"], w["country"], w["grid"], w["n"], w["sat"]) == ("F1XYZ", "France", "JN18", 2, "RS-44") and 200 < w["km"] < 450
-    assert len(had["messages"]) == 3
+    assert len(had["messages"]) == 3 and had["home"] == [51.5, -1.0]
+    x = sats.Sats(clock=lambda: NOW, home=lambda: "")
+    x.take(feeds())
+    assert x.status()["home"] is None and "km" not in x.status()["stations"][0]
 
 
 def test_an_older_receiver_has_no_tile(s) -> None:
