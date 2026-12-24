@@ -858,8 +858,18 @@
   .sat-t.sel { stroke: #f2b24a; stroke-width: 3.2; stroke-opacity: 1; }
   .sat-h { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
   .sat-a { fill: #eef6ff; fill-opacity: .6; } .sat-a.sel { fill: #f2b24a; fill-opacity: 1; }
+  .ship-card .sat-says { font-weight: 600; font-variant-numeric: tabular-nums; }
   .sat-now { fill: #fff; stroke: #0a1013; stroke-width: 1.5; }
   .sat-strip { display: block; width: 100%; height: 30px; box-sizing: border-box; background: #16323f; fill: #eef6ff; padding: 4px; border-radius: 4px; margin-top: 8px; }
+  .dev-picks { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; align-items: center; margin-bottom: 10px; }
+  .dev-picks > span { font-size: 12px; opacity: .75; } .dev-picks > :not(span) { flex-wrap: wrap; justify-self: start; }
+  .dev-now { margin: 4px 0 10px; font-size: 15px; }
+  .dev-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .dev-card { border: 1px solid #8886; border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .dev-card.on { border: 2px solid #f2b24a; padding: 7px 9px; }
+  .dev-card span { font-size: 13px; line-height: 1.35; } .dev-card em { font-style: normal; font-size: 12px; opacity: .75; margin-top: auto; }
+  .dev-card i { display: block; height: 5px; border-radius: 3px; background: #8883; margin-top: 4px; overflow: hidden; } .dev-card u { display: block; height: 100%; background: currentColor; opacity: .6; }
+  .dev-fold { margin-top: 10px; min-width: 0; } .dev-fold summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
   .ship-top { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
   .ship-side { flex: 1 1 300px; min-width: 0; }
   .ship-key { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin-top: 8px; font-size: 12px; }
@@ -5370,6 +5380,8 @@ function cloudflareGuide(open) {
 }
 const sbtn = (t, fn, cls = "") => Object.assign(el("button", { className: "sbtn " + cls, type: "button", textContent: t }), { onclick: fn });
 const line = (...k) => el("div", { className: "line" }, ...k);
+// a list that stays where it was scrolled to when its window is drawn again (`keep`: where that is remembered, as keep.top)
+const stay = (n, keep) => { n.onscroll = () => { keep.top = n.scrollTop; }; requestAnimationFrame(() => { n.scrollTop = keep.top; }); };
 const db = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + " dB";
 const VOICE = v => ({ personal: "My voice", stock: "Standard" })[v] || v;
 const minsOf = hhmm_ => toMin(hhmm_);
@@ -7614,16 +7626,31 @@ const UI = {
         requestAnimationFrame(() => { const p = S.at[key]; if (p) { n.scrollLeft = p[0]; n.scrollTop = p[1]; } });
         return n;
       };
-      const picks = seg(a.feeds.map(x => [x.key, x.title]), f.key, v => { S.sel = v; drawDesk(); });
-      picks.setAttribute("aria-label", "Which experiment"); picks.style.flexWrap = "wrap";
+      // The picks in rows: what there is to see first, then what is still being tried, then the figures behind the windows that have been made of some
+      const WINDOWS = { ships: "ships", sats: "sats", next: "sats", heard: "sats" }, FIRST = ["time", "log", "dongle"];
+      const kinds = [["The receiver", x => FIRST.includes(x.key)], ["Being tried", x => !FIRST.includes(x.key) && !WINDOWS[x.key]], ["Behind the windows", x => WINDOWS[x.key]]];
+      const picks = el("div", { className: "dev-picks", role: "group", "aria-label": "Which experiment" }, ...kinds.flatMap(([word, is]) => { const some = a.feeds.filter(is); return some.length ? [el("span", { textContent: word }), seg(some.map(x => [x.key, x.title]), f.key, v => { S.sel = v; drawDesk(); })] : []; }));
+      const own = WINDOWS[f.key] && el("button", { className: "pill", type: "button", textContent: `Open the ${PANEL[WINDOWS[f.key]].title} window` });
+      if (own) own.onclick = () => open(PANEL[WINDOWS[f.key]].id);
+      const fold = (word, n, k) => { const d = el("details", { className: "dev-fold", open: !!S.folds[k] }, el("summary", { textContent: word }), n); d.ontoggle = () => { S.folds[k] = d.open; }; return d; };
       const table = f.columns.length ? keep(el("div", { className: "dev-tab", tabIndex: 0, role: "region", "aria-label": f.title + ": the table" }, el("table", {},
         el("tr", {}, ...f.columns.map(c => el("th", { textContent: c }))),
         ...f.rows.map(r => el("tr", {}, ...r.map(v => el("td", { className: typeof v === "number" ? "n" : "", textContent: v == null ? "" : String(v) })))))), "t") : null;
-      return [line(picks), f.about ? help(f.about) : null, ...(f.lanes ? S.timeline(f) : []), table,
-        f.lines.length ? keep(el("div", { className: "logpre", tabIndex: 0, "aria-label": f.title + ": the log, newest first" }, ...f.lines.map(t => el("div", { className: "ll", textContent: t }))), "l") : null,
+      const log = f.lines.length ? keep(el("div", { className: "logpre", tabIndex: 0, "aria-label": f.title + ": the log, newest first" }, ...f.lines.map(t => el("div", { className: "ll", textContent: t }))), "l") : null;
+      if (f.lanes) return [picks, S.summary(f), ...S.timeline(f), table && fold("The day in figures", table, "t"), log && fold("Every turn, newest first", log, "l")].filter(Boolean);
+      return [picks, f.about ? help(f.about) : null, own ? line(own) : null, table, log,
         !f.rows.length && !f.lines.length ? help("Nothing yet.") : null].filter(Boolean);
     },
-    sel: null, at: {}, hours: 24, span: null,
+    sel: null, at: {}, hours: 24, span: null, folds: {},
+    // The day in a few words: what is on now, and a card for each thing it does, with what came of it (from the timeline's own lanes)
+    summary: f => {
+      const on = f.lanes.filter(l => l.on), len = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : `${Math.round(s / 60)} min`, day = Math.max(1, f.to - f.from);
+      const ago = l => { const last = l.spans[l.spans.length - 1]; if (l.on) return "on now"; if (!last) return "not today"; const m = Math.round((f.to - last[1]) / 60); return m < 1 ? "just finished" : m < 60 ? `last ${m} min ago` : `last ${Math.round(m / 60)} h ago`; };
+      return el("div", {}, el("p", { className: "dev-now", role: "status" }, el("b", { textContent: on.length ? "Now: " : "Now: resting" }), on.map(l => { const t = l.spans[l.spans.length - 1]; return l.name + (t && t[2] ? ` (${t[2]})` : ""); }).join(", ")),
+        el("div", { className: "dev-cards" }, ...f.lanes.map(l => { const secs = l.spans.reduce((n, s) => n + s[1] - s[0], 0);
+          return el("div", { className: "dev-card" + (l.on ? " on" : "") }, el("b", { textContent: (l.on ? "● " : "") + l.name }), el("span", { textContent: l.note || "nothing yet" }), el("em", { textContent: `${ago(l)}${secs ? ` · ${len(secs)} in the last day` : ""}` }),
+            el("i", { title: `${Math.round(100 * secs / day)} % of the day` }, el("u", { style: `width:${Math.min(100, 100 * secs / day).toFixed(1)}%` }))); })));
+    },
     // What ran when: a lane for each mode, a bar for each turn it had (solid: something came of it; an outline: nothing), the lane on now ringed and marked
     timeline: f => {
       const S = UI.dev, NS = "http://www.w3.org/2000/svg", sv = (t, at = {}, ...k) => { const n = document.createElementNS(NS, t); for (const q in at) n.setAttribute(q, at[q]); n.append(...k); return n; };
@@ -7656,7 +7683,7 @@ const UI = {
   // doing is told by its shape (a hull pointing the way it's going, a square moored, an anchor, a ring stopped), never by colour. The receiver listens 2 minutes
   // in every 10, so each says how old its place is once that's more than a listen or two, and is drawn as an outline.
   ships: {
-    load: () => api("/api/ships"), sel: null,
+    load: () => api("/api/ships"), sel: null, top: 0,
     range() { try { return +localStorage.getItem("srd.shiprange") || 0; } catch { return 0; } },
     build: a => {
       const S = UI.ships, SM = ScopeMap, { SZ, C, R } = SM, sv = (...x) => SM.sv(...x), DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -7724,6 +7751,7 @@ const UI = {
           el("span", {}, el("b", { textContent: called(x) }), el("em", { textContent: [x.what, x.state === "moving" ? `${x.kn} kn` : DOING[x.state].toLowerCase(), x.to ? (x.state === "moving" ? going(x.to) : x.to) : ""].filter(Boolean).join(" · ") })),
           el("span", { className: "r" }, el("b", { textContent: `${x.nm} nm ${DIRS[Math.round(x.deg / 45) % 8]}` }), el("em", { textContent: ago(x.ago) })));
         b.setAttribute("aria-pressed", String(x.mmsi === S.sel)); b.onclick = () => choose(x); return b; }));
+      stay(tab, S);
       return [el("div", { className: "ship-top" }, box, el("div", { className: "ship-side" }, figs, card || help("Click a ship, on the chart or in the list, for what it is and where it's going."), list.length ? tab : help("None heard yet: it listens for 2 minutes in every 10."))),
         help([a.said ? `The receiver, ${a.said.replace(/^\d+ \w+ (\d+:\d+):\d+/, "$1 UTC")}.` : "", a.unplaced ? `${a.unplaced} more gave no place.` : "", a.earlier ? `${a.earlier} more were heard earlier.` : "", "It listens for 2 minutes in every 10, so a ship may have moved on. For interest only: never for navigation or safety."].filter(Boolean).join(" "))];
     },
@@ -7732,7 +7760,23 @@ const UI = {
   // in the middle, north at the top and east on the right (as on a map), with each pass drawn across it. To come: the next few, the chosen one thick. Been: the
   // chosen satellite's, a solid line heard, long dashes maybe, dots not (never colour alone). Stations: who was heard through them. The receiver works out the orbits.
   sats: {
-    load: () => api("/api/sats"), sel: null, view: "coming",
+    load: async () => { const d = await api("/api/sats"); UI.sats.ahead = d.now ? d.now - Date.now() / 1000 : 0; return d; }, sel: null, view: "coming", ahead: 0, live: [], ticking: null, top: 0,
+    // What is up now glides along its line, a step a second, by the radio's clock (the browser's may be wrong): the page has the track and the times, so nobody is asked
+    tick() {
+      const S = UI.sats, { C, R } = ScopeMap, t = Date.now() / 1000 + S.ahead;
+      S.live = S.live.filter(l => l.dot.isConnected || !l.drawn);
+      for (const l of S.live) {
+        l.drawn = l.drawn || l.dot.isConnected;
+        const part = (t - l.p.start) / (l.p.end - l.p.start), on = part >= 0 && part <= 1, n = l.q.length - 1, i = Math.min(n - 1, Math.floor(part * n)), f = part * n - i;
+        l.dot.style.display = on ? "" : "none";
+        if (!on) { if (l.says) l.says.textContent = part > 1 ? "Gone below the horizon" : ""; continue; }
+        const b = l.q[i], e = l.q[i + 1], a = l.q[i - 1] || b, d = l.q[i + 2] || e, at = k => { const c1 = b[k] + (e[k] - a[k]) / 6, c2 = e[k] - (d[k] - b[k]) / 6, g = 1 - f; return g ** 3 * b[k] + 3 * g * g * f * c1 + 3 * g * f * f * c2 + f ** 3 * e[k]; };
+        const x = at(0), y = at(1), deg = (Math.atan2(x - C, C - y) * 180 / Math.PI + 360) % 360, up = Math.max(0, 90 - Math.hypot(x - C, y - C) / R * 90);
+        l.dot.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+        if (l.says) l.says.textContent = `Now ${Math.round(up)}° up in the ${["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(deg / 45) % 8]} (${Math.round(deg) % 360}°)`;
+      }
+      if (!S.live.length) { clearInterval(S.ticking); S.ticking = null; }
+    },
     build: a => {
       const S = UI.sats, { SZ, C, R } = ScopeMap, sv = (...x) => ScopeMap.sv(...x), DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], dir = d => DIRS[Math.round(d / 45) % 8];
       if (!a.up) return [grp("Satellites", help("No satellites: the receiver isn't giving any passes. It needs its experiments (receiver/experiments), and its address is the 433 MHz window's."))];
@@ -7744,6 +7788,8 @@ const UI = {
       const at = ([up, deg]) => { const r = deg * Math.PI / 180, d = (90 - up) / 90 * R; return [C + Math.sin(r) * d, C - Math.cos(r) * d]; };
       const curve = q => q.map((p, i) => { if (!i) return `M${p.map(v => v.toFixed(1))}`; const a = q[i - 2] || q[i - 1], b = q[i - 1], d = q[i + 1] || p, f = (x, y, z, s) => (x + s * (z - y) / 6).toFixed(1);
         return `C${f(b[0], a[0], p[0], 1)},${f(b[1], a[1], p[1], 1)} ${f(p[0], b[0], d[0], -1)},${f(p[1], b[1], d[1], -1)} ${p.map(v => v.toFixed(1))}`; }).join("");
+      S.live = [];
+      const nowSays = el("p", { className: "sat-says" });
       const sky = () => {
         const some = list.filter((p, i) => p.track.length && (been ? p.sat === sel?.sat : i < 6)), shown = some.filter(p => p !== sel).reverse().concat(sel?.track.length ? [sel] : []);
         const g = sv("svg", { viewBox: `0 0 ${SZ} ${SZ}`, role: "img", "aria-label": `The sky, ${been ? `with the passes of ${sel?.sat} listened to` : "with the next passes"}; the list says them in words` });
@@ -7761,7 +7807,8 @@ const UI = {
           g.append(sv("circle", { cx: q[0][0], cy: q[0][1], r: 4.5, class: "sat-a sel" }), said(q[0], hm(sel.start)), said(q[q.length - 1], hm(sel.end)), sv("text", { x: hx + (hx > SZ - 110 ? -9 : 9), y: hy - 7, "text-anchor": hx > SZ - 110 ? "end" : "start", class: "air-ac" }, `${sel.sat} ${sel.top}°`));
           if (been && sel.best && sel.result === "heard") { const [x, y] = at(sel.best); g.append(sv("path", { d: `M${x} ${y - 8}L${x + 8} ${y}L${x} ${y + 8}L${x - 8} ${y}Z`, class: "sat-now" })); }
         }
-        for (const p of been ? [] : a.coming) if (p.at) { const [x, y] = at(p.at); g.append(sv("circle", { cx: x, cy: y, r: 6, class: "sat-now" }), sv("circle", { cx: x, cy: y, r: 11, fill: "none", stroke: "#fff", "stroke-width": 1.6, class: "pulse" })); }
+        for (const p of been ? [] : a.coming) if (p.at) { const dot = sv("g", { "pointer-events": "none" }); dot.append(sv("circle", { r: 6, class: "sat-now" }), sv("circle", { r: 11, fill: "none", stroke: "#fff", "stroke-width": 1.6, class: "pulse" })); g.append(dot); S.live.push({ p, q: p.track.map(at), dot, says: p === sel ? nowSays : null }); }
+        S.tick(); if (S.live.length && !S.ticking) S.ticking = setInterval(() => { if (!document.hidden) S.tick(); }, 1000);
         return el("div", { className: "air-scope" }, g);
       };
       const line1 = (cls, w) => { const g = sv("svg", { viewBox: "-11 -11 22 22", "aria-hidden": "true" }); g.append(sv("path", { d: "M-9 5Q0 -9 9 5", class: "sat-t " + cls, style: "stroke-opacity:1" })); return el("span", {}, g, w); };
@@ -7769,7 +7816,7 @@ const UI = {
       const key = el("div", { className: "ship-key" }, ...(been ? [line1("", "heard"), line1("maybe", "perhaps"), line1("not", "not heard"), dot(sv("path", { d: "M0 -8L8 0L0 8L-8 0Z", class: "sat-now" }), "strongest here")]
         : [dot(sv("circle", { r: 4.5, class: "sat-a sel" }), "comes up"), dot(sv("path", { d: "M7 0L-4 5L-4 -5Z", class: "sat-a sel" }), "goes down"), dot(sv("circle", { r: 6, class: "sat-now" }), "there now")]));
       const box = el("div", { className: "air-scopebox" }, sky(), key, el("p", { className: "shelp air-attr", textContent: `The whole sky: the horizon at the edge, straight up in the middle, east on the right as on a map. ${been ? (sel ? `Every pass of ${sel.sat} listened to.` : "") : "The next six passes."}` }));
-      const views = seg([["coming", "To come"], ["been", "Been"], ["stations", `Stations heard (${a.stations.length})`]], S.view, v => { S.view = v; S.sel = null; drawDesk(); });
+      const views = seg([["coming", "To come"], ["been", "Been"], ["stations", `Stations heard (${a.stations.length})`]], S.view, v => { S.view = v; S.sel = null; S.top = 0; drawDesk(); });
       views.setAttribute("aria-label", "What to show");
       const km = w => w.km != null ? `${w.km.toLocaleString("en-GB")} km ${dir(w.deg)}` : "";
       if (S.view === "stations") return [line(views),
@@ -7783,11 +7830,12 @@ const UI = {
       const HEAR = { yes: "The receiver will listen", recorded: "The receiver will record it", no: "The receiver won't be listening" };
       const card = sel ? el("div", { className: "ship-card", role: "status" }, el("b", { textContent: `${sel.sat} · ${been ? RES[sel.result] : wait(sel.in_min)}` }), el("p", { textContent: [sel.what,
         `${day(sel.start)} ${hm(sel.start)}${been && sel.result === "missed" ? "" : ` to ${hm(sel.end)}`} UTC · ${sel.top}° up at its highest`, ends(sel),
-        been ? [sel.result === "heard" && sel.best ? `Strongest ${sel.best[0]}° up in the ${dir(sel.best[1])}` : "", sel.messages ? `${sel.messages} messages` : "", sel.cut ? "cut short: somebody wanted the receiver" : "", sel.score[1] ? `${sel.sat} heard on ${sel.score[0]} of ${sel.score[1]} passes` : ""].filter(Boolean).join(" · ") : HEAR[sel.listen] + (sel.at ? ` · now ${sel.at[0]}° up in the ${dir(sel.at[1])}` : "")].filter(Boolean).join("\n") }),
-        been && sel.strip.trim() ? strip(sel.strip) : null) : null;
+        been ? [sel.result === "heard" && sel.best ? `Strongest ${sel.best[0]}° up in the ${dir(sel.best[1])}` : "", sel.messages ? `${sel.messages} messages` : "", sel.cut ? "cut short: somebody wanted the receiver" : "", sel.score[1] ? `${sel.sat} heard on ${sel.score[0]} of ${sel.score[1]} passes` : ""].filter(Boolean).join(" · ") : HEAR[sel.listen]].filter(Boolean).join("\n") }),
+        !been && sel.at ? nowSays : null, been && sel.strip.trim() ? strip(sel.strip) : null) : null;
       const rows = el("div", { className: "ship-tab tall" }, ...list.map(p => { const b = el("button", { type: "button" }, el("span", {}, el("b", { textContent: p.sat }), el("em", { textContent: been ? [RES[p.result].split(":")[0], p.messages ? `${p.messages} messages` : ""].filter(Boolean).join(" · ") : `${{ yes: "◉ listening", recorded: "● recording", no: "not listening" }[p.listen]} · ${long(p)} min` })),
           el("span", { className: "r" }, el("b", { textContent: `${day(p.start)} ${hm(p.start)}` }), el("em", { textContent: `${p.top}° up${been ? "" : " · " + wait(p.in_min)}` })));
         b.setAttribute("aria-pressed", String(p === sel)); b.onclick = () => choose(p); return b; }));
+      stay(rows, S);
       return [line(views), el("div", { className: "ship-top" }, box, el("div", { className: "ship-side" }, card, list.length ? rows : help(been ? "None listened to yet." : "No good passes in the next day."))),
         help(been ? "Heard means a signal that moved in pitch just as the satellite's should. Times are UTC." : "Passes that get at least 20° up. The receiver has one aerial and one dongle for all this, so it can't listen to every one. Times are UTC.")];
     },

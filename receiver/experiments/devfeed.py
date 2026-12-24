@@ -182,7 +182,7 @@ def f_next():
     for a,b,top,name,path,mine in PLAN[1]:
         if b<t: continue
         taped=name=='ISS' and any(a-dt.timedelta(minutes=30)<=x<=a for x in rec)
-        rows.append([f'{a:%d/%m %H:%M}',f'{b:%H:%M}',name,top,'recorded' if taped else 'yes' if mine and CALLING() else 'no',path])
+        rows.append([f'{a:%d/%m %H:%M:%S}',f'{b:%H:%M:%S}',name,top,'recorded' if taped else 'yes' if mine and CALLING() else 'no',path])
     return dict(key='next',title='Next passes',about='Every good satellite pass in the next day, and whether it will be listened to (worked out once an hour).'+('' if CALLING() else ' The roll-call is not running.')+' Track: degrees up and bearing, evenly in time.',
         columns=['starts UTC','ends','satellite','top deg','listening','track'],rows=rows)
 def f_heard():

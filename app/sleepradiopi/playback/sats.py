@@ -52,15 +52,15 @@ def track(text: object) -> list:
 
 
 def when(text: object, now: float) -> float | None:
-    """"24/12 08:42", UTC -> the time, in whichever year puts it nearest now."""
-    m = re.fullmatch(r"(\d\d)/(\d\d) (\d\d):(\d\d)", str(text or ""))
+    """"24/12 08:42" or "24/12 08:42:10", UTC -> the time, in whichever year puts it nearest now."""
+    m = re.fullmatch(r"(\d\d)/(\d\d) (\d\d):(\d\d)(?::(\d\d))?", str(text or ""))
     if not m:
         return None
-    d, mo, h, mi = map(int, m.groups())
+    d, mo, h, mi, sec = (int(g or 0) for g in m.groups())
     year, found = time.gmtime(now).tm_year, []
     for y in (year - 1, year, year + 1):
         try:
-            found.append(dt.datetime(y, mo, d, h, mi, tzinfo=dt.timezone.utc).timestamp())
+            found.append(dt.datetime(y, mo, d, h, mi, sec, tzinfo=dt.timezone.utc).timestamp())
         except ValueError:
             pass
     return min(found, key=lambda t: abs(t - now), default=None)
@@ -110,10 +110,10 @@ class Sats:
         out = []
         for r in _rows(f):
             a = when(r.get("starts UTC"), now)
-            m = re.fullmatch(r"(\d\d):(\d\d)", str(r.get("ends") or ""))
+            m = re.fullmatch(r"(\d\d):(\d\d)(?::(\d\d))?", str(r.get("ends") or ""))
             if a is None or not m or not r.get("satellite"):
                 continue
-            b = a - a % 86400 + int(m[1]) * 3600 + int(m[2]) * 60
+            b = a - a % 86400 + int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3] or 0)
             out.append({"sat": str(r["satellite"]), "what": WHAT.get(r["satellite"]), "start": a, "end": b if b > a else b + 86400, "top": _num(r.get("top deg")) or 0,
                         "listen": r.get("listening") if r.get("listening") in ("yes", "recorded") else "no", "track": track(r.get("track"))})
         return sorted(out, key=lambda p: p["start"])

@@ -18,7 +18,7 @@ SATS = ["UTC", "satellite", "top deg", "heard", "dB", "control", "for s", "Hz of
 
 
 def feeds():
-    return [{"key": "next", "columns": NEXT, "lines": [], "rows": [["31/12 23:45", "23:59", "RS-44", 71, "no", TRACK], ["31/12 23:55", "00:05", "AO-7", 40, "yes", TRACK], ["01/01 04:50", "04:58", "ISS", 52, "recorded", TRACK]]},
+    return [{"key": "next", "columns": NEXT, "lines": [], "rows": [["31/12 23:45", "23:59", "RS-44", 71, "no", TRACK], ["31/12 23:55:30", "00:05:10", "AO-7", 40, "yes", TRACK], ["01/01 04:50", "04:58", "ISS", 52, "recorded", TRACK]]},
             {"key": "sats", "columns": SATS, "lines": ["31/12 20:00 RS-44         | ▁▃| HEARD", "31/12 18:00 RS-44         |   | no", "31/12 17:00 AO-91         || not run"],
              "rows": [["31/12 20:00", "RS-44", 31, "HEARD", 2.1, 1.0, 60, 1, 30, 76, 600, "", TRACK], ["31/12 18:00", "RS-44", 25, "no", .1, .1, 0, 1, 20, 7, 600, "yes", TRACK], ["31/12 17:00", "AO-91", 25, "not run", None, None, None, None, "", "", None, "", ""]]},
             {"key": "heard", "columns": ["UTC", "satellite", "mode", "MHz", "message"], "lines": [],
@@ -47,11 +47,11 @@ def test_small_things() -> None:
 def test_the_passes_to_come_and_the_one_up_now(s) -> None:
     s.take(feeds())
     c = s.status()["coming"]
-    assert [(p["sat"], p["in_min"], p["listen"]) for p in c] == [("RS-44", 0, "no"), ("AO-7", 5, "yes"), ("ISS", 300, "recorded")]
-    assert c[0]["at"] and c[0]["at"][0] > 30 and c[1]["at"] is None and c[1]["end"] - c[1]["start"] == 600
+    assert [(p["sat"], p["in_min"], p["listen"]) for p in c] == [("RS-44", 0, "no"), ("AO-7", 6, "yes"), ("ISS", 300, "recorded")]
+    assert c[0]["at"] and c[0]["at"][0] > 30 and c[1]["at"] is None and c[1]["end"] - c[1]["start"] == 580
     t = sats.tile(s.status())[0]
-    assert t["value"] == "5 min" and t["sub"] == "AO-7, 40° up" and t["state"] == "quiet"
-    s.at[0] += 360
+    assert t["value"] == "6 min" and t["sub"] == "AO-7, 40° up" and t["state"] == "quiet"
+    s.at[0] += 400
     assert sats.tile(s.status())[0]["value"] == "now"
     s.at[0] += 86400
     assert s.status()["coming"] == [] and sats.tile(s.status())[0]["value"] == "–"

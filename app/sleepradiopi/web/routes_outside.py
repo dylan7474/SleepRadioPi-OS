@@ -173,7 +173,7 @@ def build(ctx):
             # The Satellites window (playback/sats.py): the passes to come and gone, and the stations heard through them.
             from sleepradiopi.playback import devfeeds as dev_mod, sats as sats_mod
             had = sats_mod.sats.status() if dev_mod.devfeeds.status(False) else None
-            self._send(json.dumps({"up": bool(had), **(had or {"coming": [], "past": [], "stations": [], "messages": []})}).encode(), "application/json")
+            self._send(json.dumps({"up": bool(had), "now": time.time(), **(had or {"coming": [], "past": [], "stations": [], "messages": []})}).encode(), "application/json")
             return True
         if path == "/api/mapdata":
             # The Aircraft scope's built-in map (data/map.json, made by tools/build_mapdata.py from public-domain data): read from the
