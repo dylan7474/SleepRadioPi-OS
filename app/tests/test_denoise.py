@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from sleepradiopi.audio import denoise, pcm
-from sleepradiopi.broadcast.station import _is_receiver
+from sleepradiopi.broadcast.station import _is_broadcast, _is_receiver
 from sleepradiopi.config.settings import load
 from sleepradiopi.web.server import make_handler
 
@@ -160,3 +160,37 @@ def test_the_setting_from_the_web(tmp_path: Path, monkeypatch) -> None:
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_dab_and_broadcast_fm_are_played_without_it() -> None:
+    own = "http://192.168.50.4:8074/audio?"
+    for q in ("band=dab", "band=dab&hold=218.722", "band=fm&hold=95.0", "freq=95.0&mode=wfm"):
+        assert _is_receiver(own + q) and _is_broadcast(own + q), q
+    for q in ("band=2m", "band=marine&hold=156.8", "freq=145.5", "freq=145.5&mode=nfm", "freq=7.1&mode=lsb", "freq=9.41&mode=am"):
+        assert not _is_broadcast(own + q), q
+    owrx = "http://sdr.example.org:8073/#freq=95000000,mod=wfm"
+    assert _is_broadcast(owrx) and not _is_broadcast("http://sdr.example.org:8073/#freq=145500000,mod=nfm")
+    assert not _is_broadcast("http://kiwi.example.org:8073/?f=7150.00lsbz10")
+
+    class Moved:                                     # (retuned from the page since it started)
+        spec = {"kind": "owrx", "mode": "nfm"}
+    assert not _is_broadcast(owrx, Moved())
+
+
+@pytest.mark.parametrize("query, cleaned", [("band=dab&hold=218.722", False), ("band=fm&hold=95.0", False), ("band=2m", True)])
+def test_the_station_cleans_a_voice_channel_but_not_dab_or_fm(tmp_path: Path, monkeypatch, query, cleaned) -> None:
+    """The playing itself, with the setting at "rig" (12-27: DAB came out as 250 to 2900 Hz, "like AM")."""
+    from sleepradiopi.playback import radio
+    from test_offline import _station
+    from test_radio import Counting, FakeStream
+    monkeypatch.setattr(denoise, "LEVEL", "rig")
+    monkeypatch.setattr(radio, "RadioStream", lambda url: FakeStream(url, blocks=10_000))
+    seen = []
+    monkeypatch.setattr(denoise.Switch, "process", lambda self, block: seen.append(1) or block)
+    st = _station(tmp_path)
+    st.tts = None
+    st.tune({"name": "It", "url": f"http://192.168.50.4:8074/audio?{query}"})
+    st.output = Counting(after=20, then=lambda: st.tune(None))
+    st._switch.clear()
+    st._run_radio(st.source)
+    assert st.output.blocks == 20 and bool(seen) == cleaned

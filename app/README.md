@@ -1381,7 +1381,8 @@ The cards:
   voice is turned down -- 6 to 8 dB between words at light, 12 to 16 at
   strong, the voice itself all but untouched. It's done on what's about to
   be played, so it's the same for your own receiver, a KiwiSDR or an
-  OpenWebRX, and for a receiver that's monitored. It's for speech in noise:
+  OpenWebRX, and for a receiver that's monitored. DAB and broadcast FM are
+  always played without it, whatever it's set to. It's for speech in noise:
   a steady tone is taken for noise after a couple of seconds, and on a
   clean broadcast station there's nothing for it to take away but the
   programme's own quiet parts. *3, rig* is the chain a modern transceiver

@@ -107,6 +107,17 @@ def _is_receiver(url: str) -> bool:
     from sleepradiopi.playback import monitor, receiver
     return receiver.is_receiver(url) or monitor.receiver_of(url) is not None
 
+
+def _is_broadcast(url: str, stream=None) -> bool:
+    """A receiver on a broadcast station -- DAB, or FM -- rather than a voice in noise: noise reduction isn't for
+    it (at "rig" it would leave the voice's band and nothing else). stream: where it's tuned now, if it can be moved."""
+    from sleepradiopi.playback import monitor, receiver
+    if monitor.receiver_of(url) is not None:
+        return monitor.broadcast(url)
+    spec = getattr(stream, "spec", None) or receiver.parse(url)
+    return spec is not None and spec["mode"] == "wfm"
+
+
 def _wifi_level_dbm() -> int | None:
     """The Wi-Fi signal level in dBm, or None if it can't be read (nothing here may fail the radio)."""
     try:
@@ -1008,7 +1019,7 @@ class Station:
         self.radio_title = None
         self.history.appendleft({"kind": "radio", "text": name, "at": time.time()})
         leveller, evener = self._levellers(tuned)
-        cleaner = denoise.Switch() if _is_receiver(tuned["url"]) else None    # (a receiver: its noise reduction, if that's on)
+        cleaner = denoise.Switch() if _is_receiver(tuned["url"]) else None    # (a receiver: its noise reduction, if that's on; not for DAB or FM)
         last_sound, heard = time.monotonic(), False
         why = "no sound from the station"
         while not self._halted():
@@ -1052,7 +1063,8 @@ class Station:
                         keyboard.reader.feed(block)  # (...and the PSK31 / RTTY one: audio/keyboard.py)
                         pictures.reader.feed(block)  # (...and the one for SSTV and weather fax: audio/pictures.py)
                         identify.listener.feed(block)  # (...and What's this?, while it's listening: audio/identify.py)
-                        block = cleaner.process(block)
+                        if not _is_broadcast(tuned["url"], stream):
+                            block = cleaner.process(block)
                     # (a room's speech comes at its own level: it isn't levelled like a stream -- playback/room.py)
                     self._write(block if getattr(stream, "levelled", False) else evener.process(leveller.process(block)))
             finally:

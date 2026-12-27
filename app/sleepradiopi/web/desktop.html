@@ -3053,7 +3053,7 @@ function rigNrKey(R, k) {
     const to = NR_STEPS[(NR_STEPS.indexOf(S?.nr || "off") + 1) % NR_STEPS.length];
     try {
       S = { ...(S || {}), ...(await api("/api/rx/nr", { level: to })) }; rigPaint(R);
-      toast(to === "off" ? "Noise reduction off." : `${NR_SAYS[to]} (It takes a few seconds to learn the noise.)`, false, null, true);
+      toast(to === "off" ? "Noise reduction off." : `${NR_SAYS[to]} ${R.st?.receiving?.mode === "wfm" ? "(Not for this one: DAB and broadcast FM are always played without it.)" : "(It takes a few seconds to learn the noise.)"}`, false, null, true);
     } catch (e) { rigOops(e); } }, "Noise reduction for receivers: off, 1, 2, 3 (for speech in hiss; not for music)");
 }
 // What's this? (audio/identify.py): the radio listens to what it's playing from this receiver for twelve seconds and names

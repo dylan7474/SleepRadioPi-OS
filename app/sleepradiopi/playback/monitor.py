@@ -59,6 +59,12 @@ def receiver_of(url: str | None) -> str | None:
     return f"{u.scheme}://{u.netloc}"
 
 
+def broadcast(url: str) -> bool:
+    """One of your own receiver's streams that is a broadcast station: DAB, or FM (its band, or a frequency in WFM)."""
+    q = parse_qs(urlparse(url).query)
+    return q.get("band", [""])[0].lower() in ("dab", "fm") or q.get("mode", [""])[0].lower() == "wfm"
+
+
 def never_quiet(url: str) -> bool:
     """A receiver stream with nothing to wait for: broadcast FM, or the squelch off."""
     q = parse_qs(urlparse(url).query)
